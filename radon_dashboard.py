@@ -30,28 +30,28 @@ st.set_page_config(
 # ─── CSS Theme ───────────────────────────────────────────────────────────────
 st.markdown("""
 <style>
-  /* Cream Theme */
-  .stApp { background-color: #fdf6ec; color: #2c2c2c; }
-  [data-testid="stSidebar"] { background-color: #f5ead8; border-right: 1px solid #d4b896; color: #2c2c2c !important; }
-  [data-testid="stSidebar"] * { color: #2c2c2c !important; }
-  [data-testid="stSidebar"] label { color: #2c2c2c !important; }
-  [data-testid="stSidebar"] p { color: #2c2c2c !important; }
-  [data-testid="stSidebar"] span { color: #2c2c2c !important; }
-  [data-testid="stSidebar"] input { color: #2c2c2c !important; background-color: #fff8f0 !important; border: 1px solid #d4b896 !important; }
-  [data-testid="stSidebar"] [data-testid="stMarkdownContainer"] { color: #2c2c2c !important; }
+  /* Light (white) Theme */
+  .stApp { background-color: #ffffff; color: #1f2328; }
+  [data-testid="stSidebar"] { background-color: #f6f8fa; border-right: 1px solid #d0d7de; color: #1f2328 !important; }
+  [data-testid="stSidebar"] * { color: #1f2328 !important; }
+  [data-testid="stSidebar"] label { color: #1f2328 !important; }
+  [data-testid="stSidebar"] p { color: #1f2328 !important; }
+  [data-testid="stSidebar"] span { color: #1f2328 !important; }
+  [data-testid="stSidebar"] input { color: #1f2328 !important; background-color: #ffffff !important; border: 1px solid #d0d7de !important; }
+  [data-testid="stSidebar"] [data-testid="stMarkdownContainer"] { color: #1f2328 !important; }
   /* Download buttons */
-  [data-testid="stDownloadButton"] button { color: #fff8f0 !important; background-color: #a0522d !important; border: 1px solid #a0522d !important; }
-  [data-testid="stDownloadButton"] button:hover { background-color: #8b4513 !important; }
+  [data-testid="stDownloadButton"] button { color: #ffffff !important; background-color: #0969da !important; border: 1px solid #0969da !important; }
+  [data-testid="stDownloadButton"] button:hover { background-color: #0550ae !important; }
   /* Metric cards */
-  div[data-testid="stMetric"] { background:#fff8f0; border:1px solid #d4b896; border-radius:10px; padding:12px; }
-  div[data-testid="stMetric"] label { color:#7a5c3a !important; font-size:0.72rem !important; }
-  div[data-testid="stMetric"] [data-testid="stMetricValue"] { font-size:1.6rem !important; color:#2c2c2c !important; }
+  div[data-testid="stMetric"] { background:#ffffff; border:1px solid #d0d7de; border-radius:10px; padding:12px; box-shadow:0 1px 2px rgba(31,35,40,0.06); }
+  div[data-testid="stMetric"] label { color:#57606a !important; font-size:0.72rem !important; }
+  div[data-testid="stMetric"] [data-testid="stMetricValue"] { font-size:1.6rem !important; color:#1f2328 !important; }
   .block-container { padding-top: 1rem; padding-bottom: 1rem; }
 
   /* Metric cards */
   .metric-card {
-    background: #fff8f0;
-    border: 1px solid #d4b896;
+    background: #ffffff;
+    border: 1px solid #d0d7de;
     border-radius: 12px;
     padding: 16px 20px;
     text-align: center;
@@ -67,8 +67,8 @@ st.markdown("""
 
   /* Section headers */
   .section-header {
-    font-size: 1.05rem; font-weight: 700; color: #7a3e1d;
-    border-left: 4px solid #a0522d; padding-left: 10px;
+    font-size: 1.05rem; font-weight: 700; color: #0a3069;
+    border-left: 4px solid #0969da; padding-left: 10px;
     margin: 8px 0 4px 0;
   }
 
@@ -86,8 +86,8 @@ st.markdown("""
   /* Scrollable table */
   .risk-table { max-height:260px; overflow-y:auto; }
   .risk-table table { width:100%; border-collapse:collapse; font-size:0.8rem; }
-  .risk-table th { background:#f0e2c8; color:#7a5c3a; padding:6px 10px; text-align:left; position:sticky;top:0; }
-  .risk-table td { padding:6px 10px; border-bottom:1px solid #e6d5b8; color:#2c2c2c; }
+  .risk-table th { background:#eaeef2; color:#57606a; padding:6px 10px; text-align:left; position:sticky;top:0; }
+  .risk-table td { padding:6px 10px; border-bottom:1px solid #d8dee4; color:#1f2328; }
 
 </style>
 """, unsafe_allow_html=True)
@@ -327,22 +327,22 @@ def risk_level(h):
     return "LOW"
 
 RISK_COLOR = {"LOW":"#3fb950","MODERATE":"#e3b341","HIGH":"#f0883e","VERY HIGH":"#ff7b72"}
-PLOT_BG    = "#fdf6ec"
-GRID_COLOR = "#d4b896"
-FONT_COLOR = "#2c2c2c"
+PLOT_BG    = "#ffffff"
+GRID_COLOR = "#d0d7de"
+FONT_COLOR = "#1f2328"
 
 def dark_layout(fig, title="", height=380):
     fig.update_layout(
         title=dict(text=title, font=dict(color=FONT_COLOR, size=15), x=0.01),
-        paper_bgcolor=PLOT_BG, plot_bgcolor="#fdf6ec",
+        paper_bgcolor=PLOT_BG, plot_bgcolor="#ffffff",
         font=dict(color=FONT_COLOR, family="Inter, sans-serif"),
         height=height, margin=dict(l=50,r=20,t=40,b=40),
-        legend=dict(bgcolor="rgba(0,0,0,0)", bordercolor="#d4b896",
+        legend=dict(bgcolor="rgba(0,0,0,0)", bordercolor="#d0d7de",
                     borderwidth=1, font=dict(size=11)),
         xaxis=dict(gridcolor=GRID_COLOR, zerolinecolor=GRID_COLOR,
-                   showline=True, linecolor="#d4b896"),
+                   showline=True, linecolor="#d0d7de"),
         yaxis=dict(gridcolor=GRID_COLOR, zerolinecolor=GRID_COLOR,
-                   showline=True, linecolor="#d4b896"),
+                   showline=True, linecolor="#d0d7de"),
     )
     return fig
 
@@ -448,20 +448,36 @@ haz_df["forecast_date"] = [anchor + timedelta(days=int(d)-1) for d in haz_df["da
 now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 _last_radon = radon_full.index.max()
 _stale_days = (pd.Timestamp.now() - _last_radon).total_seconds() / 86400
+_last_eq = eq_full["Time (Thailand)"].max()
+_eq_age_days = (pd.Timestamp.now() - _last_eq).total_seconds() / 86400
+# ตรวจคุณภาพข้อมูลแผ่นดินไหว: พิกัด/ขนาดที่เป็นไปไม่ได้ มักเกิดจากคอลัมน์เลื่อนหรือพิมพ์ผิด
+_bad_eq = eq_full[(eq_full["Longitude"] < 60) | (eq_full["Longitude"] > 180) |
+                  (eq_full["Latitude"].abs() > 90) | (eq_full["Magnitude"] < 0) | (eq_full["Magnitude"] > 10)]
 st.markdown(f"""
-<div style="background:#fff8f0;border:1px solid #d4b896;border-radius:12px;padding:12px 20px;
+<div style="background:#ffffff;border:1px solid #d0d7de;border-radius:12px;padding:12px 20px;
             margin-bottom:12px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
   <div>
-    <span style="font-size:1.3rem;font-weight:700;color:#2c2c2c;">🔬 Radon & Earthquake Hazard Dashboard</span>
-    <div style="font-size:0.78rem;color:#7a5c3a;margin-top:2px;">
+    <span style="font-size:1.3rem;font-weight:700;color:#1f2328;">🔬 Radon & Earthquake Hazard Dashboard</span>
+    <span style="margin-left:8px;background:#eaeef2;border:1px solid #d0d7de;border-radius:999px;padding:2px 10px;font-size:0.7rem;font-weight:600;color:#0a3069;">ต้นแบบเชิงวิจัย</span>
+    <div style="font-size:0.78rem;color:#57606a;margin-top:2px;">
       iRES-MCM · RMUTI &nbsp;|&nbsp; สถานีเชียงใหม่ ({station[0]}°N, {station[1]}°E) &nbsp;|&nbsp; รัศมี {radius_km} กม.
     </div>
   </div>
-  <div style="text-align:right;font-size:0.78rem;color:#7a5c3a;">
-    <span class="live-dot"></span><b style="color:#2e8b57;">LIVE</b> &nbsp;{now_str}
+  <div style="text-align:right;font-size:0.78rem;color:#57606a;">
+    <span class="live-dot"></span><b style="color:#2e8b57;">LIVE</b> &nbsp;{now_str}<br>
+    เรดอนล่าสุด: <b style="color:{'#2e8b57' if _stale_days <= 1 else '#c0392b'};">{_last_radon:%d/%m/%Y %H:%M}</b>
+    &nbsp;|&nbsp; แผ่นดินไหวล่าสุด: <b style="color:{'#2e8b57' if _eq_age_days <= 7 else '#b7791f'};">{_last_eq:%d/%m/%Y}</b>
   </div>
 </div>
 """, unsafe_allow_html=True)
+st.info("ℹ️ แดชบอร์ดนี้เป็นต้นแบบเชิงวิจัยสำหรับเฝ้าระวังและศึกษาความสัมพันธ์ระหว่างเรดอนกับแผ่นดินไหว "
+        "ไม่ใช่ระบบเตือนภัยและไม่ใช่คำพยากรณ์ — โปรดติดตามประกาศอย่างเป็นทางการจากกรมอุตุนิยมวิทยา")
+if len(_bad_eq) > 0:
+    st.error(f"🚩 พบข้อมูลแผ่นดินไหว {len(_bad_eq)} แถวที่พิกัดหรือขนาดผิดปกติ (เช่น คอลัมน์เลื่อน) "
+             f"ล่าสุดที่ {_bad_eq['Time (Thailand)'].max():%d/%m/%Y %H:%M} — ตรวจสอบชีต earthquakes_info "
+             "ผลวิเคราะห์อาจคลาดเคลื่อนจนกว่าจะแก้")
+if _eq_age_days > 7:
+    st.warning(f"⚠️ ข้อมูลแผ่นดินไหวล่าสุดคือ {_last_eq:%d/%m/%Y} (เก่า {_eq_age_days:.0f} วัน) — อัปเดตชีต earthquakes_info เพื่อให้ผลเป็นปัจจุบัน")
 if _stale_days > 1:
     st.warning(f"⚠️ ข้อมูลเรดอนไม่ได้อัปเดตมา {_stale_days:.1f} วัน (ล่าสุด {_last_radon:%d/%m/%Y %H:%M}) — โปรดตรวจสอบเครื่องวัดหรือระบบส่งข้อมูล")
 
@@ -478,25 +494,27 @@ _lvl_color = {"LOW":"#2e8b57","MODERATE":"#b7791f","HIGH":"#d9622b","VERY HIGH":
 _lvl_bg    = {"LOW":"#e3f4e8","MODERATE":"#fdf1d0","HIGH":"#fde6d6","VERY HIGH":"#fbdcd8"}.get(_lvl,"#e3f4e8")
 c1.markdown(f"""
 <div style="background:{_lvl_bg};border:2px solid {_lvl_color};border-radius:10px;padding:10px 14px;min-height:112px;">
-  <div style="font-size:0.72rem;color:#7a5c3a;">ความเสี่ยงวันนี้ (M≥{mag_threshold})</div>
+  <div style="font-size:0.72rem;color:#57606a;">ความเสี่ยงวันนี้ (M≥{mag_threshold})</div>
   <div style="font-size:1.9rem;font-weight:800;color:{_lvl_color};line-height:1.2;">● {_lvl}</div>
-  <div style="font-size:0.72rem;color:#7a5c3a;">hazard {_h0:.3f} · ใน {days_ahead} วัน เสี่ยงสูง {n_high} วัน</div>
+  <div style="font-size:0.72rem;color:#57606a;">hazard {_h0:.3f} · ใน {days_ahead} วัน เสี่ยงสูง {n_high} วัน</div>
 </div>""", unsafe_allow_html=True)
-c2.metric("🌫️ Anomaly ล่าสุด", f"{latest_radon:.2f} pCi/L", f"+{latest_radon-upper:.1f} เหนือขอบ IQR")
+c2.metric("🌫️ Anomaly ล่าสุด", f"{latest_radon:.2f} pCi/L", f"{latest_radon-upper:+.1f} เทียบขอบ IQR")
 c3.metric("⚠️ Anomaly ทั้งหมด", f"{len(radon_anom):,}", f"ขอบบน IQR: {upper:.2f}")
 c4.metric("🌍 แผ่นดินไหวใกล้สถานี", f"{eq_count} ครั้ง", f"M≥{mag_threshold}, R≤{radius_km} กม.")
 c5.metric("📈 วัน hazard สูงสุด", f"Day {peak_day}", f"สูงสุด: {haz_df['hazard'].max():.3f}")
 
 st.markdown("<br>", unsafe_allow_html=True)
 
-# ─── Tab styling (cream theme) ───────────────────────────────────────────────
+# ─── Tab styling (white theme) ───────────────────────────────────────────────
 st.markdown("""
 <style>
-  div[data-baseweb="tab-list"] { gap:8px; border-bottom:none; overflow-x:auto; padding-bottom:6px; }
-  button[data-baseweb="tab"] { background:#fff8f0; border:1px solid #d4b896; border-radius:999px;
-      padding:6px 18px; color:#7a5c3a; font-weight:600; white-space:nowrap; font-size:0.95rem; }
-  button[data-baseweb="tab"][aria-selected="true"] { background:#a0522d; color:#fff8f0; border-color:#a0522d; }
+  div[role="tablist"] { gap:8px !important; border-bottom:none !important; overflow-x:auto; padding-bottom:6px; }
+  [role="tab"], button[data-baseweb="tab"] { background:#ffffff !important; border:1px solid #d0d7de !important;
+      border-radius:999px !important; padding:6px 18px !important; color:#57606a !important; white-space:nowrap; height:auto !important; }
+  [role="tab"][aria-selected="true"], button[data-baseweb="tab"][aria-selected="true"] {
+      background:#0969da !important; color:#ffffff !important; border-color:#0969da !important; }
   div[data-baseweb="tab-highlight"], div[data-baseweb="tab-border"] { display:none !important; }
+  [role="tab"] p, [role="tab"] div { color:inherit !important; font-weight:600 !important; }
   div[data-baseweb="tab-panel"] { padding-top:10px; }
 </style>
 """, unsafe_allow_html=True)
@@ -610,17 +628,17 @@ with tab_map:
         for m, color in [(3.0,"#2e8b57"),(4.0,"#c8860a"),(5.0,"#c05000"),(6.0,"#c0392b")]:
             cnt = int((eq_near["Magnitude"]>=m).sum())
             st.markdown(f"""
-            <div style="background:#fff8f0;border:1px solid #d4b896;border-radius:8px;
+            <div style="background:#ffffff;border:1px solid #d0d7de;border-radius:8px;
                         padding:10px;margin-bottom:8px;text-align:center;">
               <div style="font-size:1.4rem;font-weight:700;color:{color};">{cnt}</div>
               <div style="font-size:0.72rem;color:#8b949e;">M ≥ {m}</div>
             </div>""", unsafe_allow_html=True)
         max_mag = eq_near["Magnitude"].max() if len(eq_near) else 0
         st.markdown(f"""
-        <div style="background:#fff8f0;border:1px solid #d4b896;border-radius:8px;
+        <div style="background:#ffffff;border:1px solid #d0d7de;border-radius:8px;
                     padding:10px;margin-bottom:8px;text-align:center;">
           <div style="font-size:1.4rem;font-weight:700;color:#c0392b;">{max_mag:.1f}</div>
-          <div style="font-size:0.72rem;color:#7a5c3a;">Max Magnitude</div>
+          <div style="font-size:0.72rem;color:#57606a;">Max Magnitude</div>
         </div>""", unsafe_allow_html=True)
 
         # Detection capability
@@ -637,11 +655,11 @@ with tab_map:
         detect_pct = min(100.0, (eq_before_anom / total_eq * 100)) if total_eq > 0 else 0
         detect_color = "#2e8b57" if detect_pct >= 60 else "#c8860a" if detect_pct >= 30 else "#c0392b"
         st.markdown(f"""
-        <div style="background:#fff8f0;border:1px solid #d4b896;border-radius:8px;
+        <div style="background:#ffffff;border:1px solid #d0d7de;border-radius:8px;
                     padding:10px;margin-bottom:8px;text-align:center;">
           <div style="font-size:1.4rem;font-weight:700;color:{detect_color};">{detect_pct:.1f}%</div>
-          <div style="font-size:0.72rem;color:#7a5c3a;">🎯 จับสัญญาณ EQ ได้</div>
-          <div style="font-size:0.65rem;color:#a08060;">M≥{mag_threshold} ใน 30 วันหลัง Anomaly</div>
+          <div style="font-size:0.72rem;color:#57606a;">🎯 จับสัญญาณ EQ ได้</div>
+          <div style="font-size:0.65rem;color:#6e7781;">M≥{mag_threshold} ใน 30 วันหลัง Anomaly</div>
         </div>""", unsafe_allow_html=True)
 
 
@@ -771,17 +789,17 @@ with tab_fc:
         peak_d   = int(haz_df.loc[haz_df["hazard"].idxmax(),"day"]) if haz_df["hazard"].notna().any() else 0
 
         report_html = f"""
-        <div style="background:#fff8f0;border:1px solid #d4b896;border-radius:10px;padding:14px;font-size:0.82rem;color:#2c2c2c;">
-          <div style="margin-bottom:8px;"><span style="color:#7a5c3a;">Anchor date</span><br>
-            <b style="color:#2c2c2c;">{anchor.strftime('%Y-%m-%d')}</b></div>
-          <div style="margin-bottom:8px;"><span style="color:#7a5c3a;">Latest radon anomaly</span><br>
+        <div style="background:#ffffff;border:1px solid #d0d7de;border-radius:10px;padding:14px;font-size:0.82rem;color:#1f2328;">
+          <div style="margin-bottom:8px;"><span style="color:#57606a;">Anchor date</span><br>
+            <b style="color:#1f2328;">{anchor.strftime('%Y-%m-%d')}</b></div>
+          <div style="margin-bottom:8px;"><span style="color:#57606a;">Latest radon anomaly</span><br>
             <b style="color:#1a6fbf;">{latest_radon:.2f} pCi/L</b></div>
-          <div style="margin-bottom:8px;"><span style="color:#7a5c3a;">Baseline hazard</span><br>
-            <b style="color:#2c2c2c;">{baseline_safe:.5f}</b></div>
-          <div style="margin-bottom:8px;"><span style="color:#7a5c3a;">Peak hazard</span><br>
-            <b style="color:#c05000;">{peak_haz:.4f}</b> <span style="color:#2c2c2c;">on Day {peak_d}</span></div>
-          <div style="margin-bottom:8px;"><span style="color:#7a5c3a;">High-risk days</span><br>
-            <b style="color:#c0392b;">{n_high}</b> <span style="color:#2c2c2c;">/ {days_ahead} days</span></div>
+          <div style="margin-bottom:8px;"><span style="color:#57606a;">Baseline hazard</span><br>
+            <b style="color:#1f2328;">{baseline_safe:.5f}</b></div>
+          <div style="margin-bottom:8px;"><span style="color:#57606a;">Peak hazard</span><br>
+            <b style="color:#c05000;">{peak_haz:.4f}</b> <span style="color:#1f2328;">on Day {peak_d}</span></div>
+          <div style="margin-bottom:8px;"><span style="color:#57606a;">High-risk days</span><br>
+            <b style="color:#c0392b;">{n_high}</b> <span style="color:#1f2328;">/ {days_ahead} days</span></div>
         </div>
         """
         st.markdown(report_html, unsafe_allow_html=True)
@@ -999,9 +1017,53 @@ with tab_verify:
     st.markdown("**📋 ตาราง: รายละเอียด Anomaly vs EQ จริง**")
 
     # Color code Risk Level
+    # ── เทียบกับการเดาสุ่ม (Baseline) ─────────────────────────────────────────
+    st.markdown('<div class="section-header">⚖️ เทียบกับการเดาสุ่ม (Baseline)</div>', unsafe_allow_html=True)
+    st.caption("ถ้าแผ่นดินไหวเกิดบ่อยอยู่แล้ว ต่อให้ไม่ดูเรดอนก็มีโอกาสเกิดสูง จึงต้องเทียบว่าหลังพบ Anomaly โอกาสเกิดสูงกว่าวันสุ่มจริงหรือไม่")
+    _eq_t = np.sort(eq_near.loc[eq_near["Magnitude"] >= mag_threshold, "Time (Thailand)"].values.astype("datetime64[ns]"))
+    _t0 = radon.index.min()
+    _t1 = radon.index.max() - pd.Timedelta(days=days_ahead)
+    _vd = verify_df.copy()
+    _vd["_t"] = pd.to_datetime(_vd["Anomaly Date"])
+    _vd = _vd[_vd["_t"] <= _t1]          # เฉพาะ Anomaly ที่ครบหน้าต่างเวลาแล้ว
+    if len(_vd) >= 5 and _t1 > _t0:
+        _rng = np.random.default_rng(42)
+        _span = (_t1 - _t0).total_seconds()
+        _rand = (_t0 + pd.to_timedelta(_rng.uniform(0, _span, 5000), unit="s")).values.astype("datetime64[ns]")
+        _w = np.timedelta64(int(days_ahead * 86400), "s")
+        _lo = np.searchsorted(_eq_t, _rand, side="right")
+        _hi = np.searchsorted(_eq_t, _rand + _w, side="right")
+        p_base = float(((_hi - _lo) > 0).mean())
+
+        _y = (_vd["EQ จริงไหม"] == "✅ ใช่").astype(int).values
+        n_c, h_c = len(_y), int(_y.sum())
+        p_anom = h_c / n_c
+        lift = p_anom / p_base if p_base > 0 else float("nan")
+        from scipy.stats import binomtest
+        p_val = 1.0 if p_base >= 1 else float(binomtest(h_c, n_c, min(max(p_base, 1e-9), 1 - 1e-9), alternative="greater").pvalue)
+
+        p_mod = float(1 - np.prod(1 - haz_df["hazard"].fillna(0).clip(0, 1)))
+        brier_mod = float(np.mean((p_mod - _y) ** 2))
+        brier_base = float(np.mean((p_base - _y) ** 2))
+
+        b1, b2, b3, b4 = st.columns(4)
+        b1.metric("เกิด EQ หลังพบ Anomaly", f"{p_anom*100:.1f}%", f"{h_c}/{n_c} ครั้ง")
+        b2.metric("เกิด EQ ในวันสุ่ม", f"{p_base*100:.1f}%", f"M≥{mag_threshold} ใน {days_ahead} วัน")
+        b3.metric("Lift (เทียบวันสุ่ม)", f"{lift:.2f}×" if lift == lift else "-", "1.0× = ไม่ต่างจากสุ่ม")
+        b4.metric("p-value (ทางเดียว)", f"{p_val:.3f}", "< 0.05 = ต่างจากสุ่ม")
+        st.caption(f"Brier score — โมเดล: {brier_mod:.3f} | เดาด้วยอัตราสุ่ม: {brier_base:.3f} (ยิ่งต่ำยิ่งดี; โมเดลต้องต่ำกว่าจึงถือว่าดีกว่าเดา)")
+        if lift == lift and lift >= 1.2 and p_val < 0.05:
+            st.success("หลังพบ Anomaly มีโอกาสเกิดแผ่นดินไหวสูงกว่าวันสุ่มอย่างมีนัยสำคัญในชุดข้อมูลนี้ — แต่ยังต้องยืนยันด้วยข้อมูลช่วงใหม่และสถานีอื่นก่อนสรุป")
+        else:
+            st.warning("ยังสรุปไม่ได้ว่าเรดอนช่วยทำนายได้ดีกว่าการเดาสุ่ม — ผลหลัง Anomaly ใกล้เคียงหรือไม่ต่างจากวันสุ่มอย่างมีนัยสำคัญ")
+        st.caption("หมายเหตุ: ประเมินจากข้อมูลชุดเดียวกับที่ใช้สร้างโมเดล (in-sample) และ Anomaly ที่เกิดติดกันไม่เป็นอิสระต่อกัน "
+                   "ค่า p จึงอาจดูดีเกินจริง ควรใช้เป็นตัวบ่งชี้เบื้องต้น")
+    else:
+        st.info("ข้อมูล Anomaly ที่ครบหน้าต่างเวลายังน้อยเกินไปสำหรับเทียบกับ baseline (ต้องมีอย่างน้อย 5 ครั้ง)")
+
     def color_risk(val):
         colors = {"LOW":"#2e8b57","MODERATE":"#c8860a","HIGH":"#c05000","VERY HIGH":"#c0392b"}
-        c = colors.get(val, "#2c2c2c")
+        c = colors.get(val, "#1f2328")
         return f"color: {c}; font-weight: bold"
 
     def color_match(val):
@@ -1009,11 +1071,11 @@ with tab_verify:
         return "color: #c0392b; font-weight: bold"
 
     try:
-        styled = verify_df.style        .map(color_risk, subset=["Risk Level"])        .map(color_match, subset=["EQ จริงไหม"])        .format({"Peak Hazard": "{:.4f}", "Radon (pCi/L)": "{:.2f}"})        .set_properties(**{"background-color": "#fff8f0", "color": "#2c2c2c",
-                               "border": "1px solid #d4b896"})
+        styled = verify_df.style        .map(color_risk, subset=["Risk Level"])        .map(color_match, subset=["EQ จริงไหม"])        .format({"Peak Hazard": "{:.4f}", "Radon (pCi/L)": "{:.2f}"})        .set_properties(**{"background-color": "#ffffff", "color": "#1f2328",
+                               "border": "1px solid #d0d7de"})
     except AttributeError:
-        styled = verify_df.style        .applymap(color_risk, subset=["Risk Level"])        .applymap(color_match, subset=["EQ จริงไหม"])        .format({"Peak Hazard": "{:.4f}", "Radon (pCi/L)": "{:.2f}"})        .set_properties(**{"background-color": "#fff8f0", "color": "#2c2c2c",
-                               "border": "1px solid #d4b896"})
+        styled = verify_df.style        .applymap(color_risk, subset=["Risk Level"])        .applymap(color_match, subset=["EQ จริงไหม"])        .format({"Peak Hazard": "{:.4f}", "Radon (pCi/L)": "{:.2f}"})        .set_properties(**{"background-color": "#ffffff", "color": "#1f2328",
+                               "border": "1px solid #d0d7de"})
 
     st.dataframe(styled, use_container_width=True, height=400)
 
@@ -1033,7 +1095,7 @@ with tab_opt:
     st.caption("ลองทุกชุดค่า Magnitude / รัศมี / ช่วงเวลา แล้วหาชุดที่ Accuracy สูงสุด")
 
     st.markdown("""
-    <div style="background:#fff8f0;border:1px solid #d4b896;border-radius:10px;padding:12px 16px;margin-bottom:12px;font-size:0.82rem;color:#2c2c2c;">
+    <div style="background:#ffffff;border:1px solid #d0d7de;border-radius:10px;padding:12px 16px;margin-bottom:12px;font-size:0.82rem;color:#1f2328;">
       <b>🔬 หลักการ:</b> Grid Search ลองทุก combination ของ Magnitude / Radius / Window
       แล้วหาว่า combination ไหนให้ <b>Accuracy สูงสุด</b> สำหรับข้อมูลของสถานีนี้<br>
       อ้างอิง: Sensitivity Analysis in Radon Precursor Studies (Cicerone et al., 2009)
@@ -1116,12 +1178,12 @@ with tab_opt:
         # ── Best Parameters ────────────────────────────────────────────────────
         best = grid_df.iloc[0]
         st.markdown(f"""
-        <div style="background:#fff8f0;border:2px solid #a0522d;border-radius:12px;
+        <div style="background:#ffffff;border:2px solid #0969da;border-radius:12px;
                     padding:16px 24px;margin:12px 0;text-align:center;">
-          <div style="font-size:1rem;font-weight:700;color:#a0522d;margin-bottom:8px;">
+          <div style="font-size:1rem;font-weight:700;color:#0969da;margin-bottom:8px;">
             🏆 Best Parameters
           </div>
-          <div style="font-size:0.9rem;color:#2c2c2c;">
+          <div style="font-size:0.9rem;color:#1f2328;">
             Magnitude ≥ <b style="color:#c05000;">{best['Magnitude']}</b> &nbsp;|&nbsp;
             Radius <b style="color:#c05000;">{best['Radius (km)']:.0f} km</b> &nbsp;|&nbsp;
             Window <b style="color:#c05000;">{best['Window (days)']:.0f} วัน</b>
@@ -1129,7 +1191,7 @@ with tab_opt:
           <div style="font-size:1.3rem;font-weight:700;color:#2e8b57;margin-top:8px;">
             Accuracy: {best['Accuracy (%)']:.1f}%
           </div>
-          <div style="font-size:0.75rem;color:#7a5c3a;margin-top:4px;">
+          <div style="font-size:0.75rem;color:#57606a;margin-top:4px;">
             จาก {int(best['Hit'])} anomaly ที่ตรงกับ EQ จริง / {int(best['Total'])} anomaly ทั้งหมด
           </div>
         </div>
@@ -1145,7 +1207,7 @@ with tab_opt:
             z=heatmap_df.values,
             x=[f"{int(c)} km" for c in heatmap_df.columns],
             y=[f"M≥{r}" for r in heatmap_df.index],
-            colorscale=[[0,"#fff8f0"],[0.5,"#f0883e"],[1,"#2e8b57"]],
+            colorscale=[[0,"#ffffff"],[0.5,"#f0883e"],[1,"#2e8b57"]],
             text=heatmap_df.values.round(1),
             texttemplate="%{text}%",
             showscale=True,
@@ -1153,8 +1215,8 @@ with tab_opt:
         ))
         dark_layout(fig8a, f"Heatmap: Accuracy (%) — Window={best_win} วัน", height=350)
         fig8a.update_layout(
-            paper_bgcolor="#fdf6ec",
-            plot_bgcolor="#fdf6ec",
+            paper_bgcolor="#ffffff",
+            plot_bgcolor="#ffffff",
             xaxis_title="Radius (km)",
             yaxis_title="Magnitude Threshold"
         )
@@ -1174,12 +1236,12 @@ with tab_opt:
             mode="lines+markers+text",
             text=line_df["Accuracy (%)"].apply(lambda x: f"{x:.1f}%"),
             textposition="top center",
-            line=dict(color="#a0522d", width=2),
-            marker=dict(size=10, color="#a0522d")
+            line=dict(color="#0969da", width=2),
+            marker=dict(size=10, color="#0969da")
         ))
         dark_layout(fig8b, f"Accuracy vs Window Time (M≥{best_mag}, R={best_rad:.0f}km)", height=300)
         fig8b.update_layout(
-            paper_bgcolor="#fdf6ec", plot_bgcolor="#fdf6ec",
+            paper_bgcolor="#ffffff", plot_bgcolor="#ffffff",
             xaxis_title="Window (days)", yaxis_title="Accuracy (%)"
         )
         st.plotly_chart(fig8b, use_container_width=True)
@@ -1249,32 +1311,33 @@ with fcol2:
                        haz_df.to_csv(index=False),
                        "hazard_forecast.csv", "text/csv")
 with fcol3:
-    st.markdown(f"<div style='color:#7a5c3a;font-size:0.75rem;padding-top:8px;'>"
+    st.markdown(f"<div style='color:#57606a;font-size:0.75rem;padding-top:8px;'>"
                 f"Data: {start_date.date()} → {end_date.date()}<br>"
                 f"Anomalies: {len(radon_anom)} | EQ nearby: {len(eq_near)}</div>",
                 unsafe_allow_html=True)
 
 # ─── Copyright Bar (ล่างสุด) ─────────────────────────────────────────────────
 st.markdown(f"""
-<div style="background:#f5ead8;border:1px solid #d4b896;border-radius:10px;
+<div style="background:#f6f8fa;border:1px solid #d0d7de;border-radius:10px;
             padding:16px 24px;margin-top:20px;
             display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;">
-  <div style="font-size:0.85rem;color:#2c2c2c;min-width:200px;">
+  <div style="font-size:0.85rem;color:#1f2328;min-width:200px;">
     👁️ <b>ผู้เข้าชม session นี้:</b>
-    <span style="color:#a0522d;font-size:1.2rem;font-weight:700;margin-left:4px;">
+    <span style="color:#0969da;font-size:1.2rem;font-weight:700;margin-left:4px;">
       {st.session_state.visit_count:,}
     </span> ครั้ง<br>
-    <span style="font-size:0.75rem;color:#7a5c3a;">
+    <span style="font-size:0.75rem;color:#57606a;">
       🌐 ผู้เข้าชมสะสม:
-      <b style="color:#a0522d;">{st.session_state.total_visits:,}</b> ครั้ง
+      <b style="color:#0969da;">{st.session_state.total_visits:,}</b> ครั้ง
     </span>
   </div>
-  <div style="font-size:0.82rem;color:#7a5c3a;text-align:center;flex:1;">
-    🔬 <b style="color:#2c2c2c;font-size:0.9rem;">iRES-MCM Radon & Earthquake Hazard Dashboard</b><br>
+  <div style="font-size:0.82rem;color:#57606a;text-align:center;flex:1;">
+    🔬 <b style="color:#1f2328;font-size:0.9rem;">iRES-MCM Radon & Earthquake Hazard Dashboard</b><br>
     สถานีตรวจวัดเรดอน มหาวิทยาลัยเทคโนโลยีราชมงคลอีสาน (RMUTI)<br>
-    <span style="font-size:0.72rem;">Chiang Mai Station | Lat: 18.795°N, Lon: 98.953°E</span>
+    <span style="font-size:0.72rem;">Chiang Mai Station | Lat: 18.795°N, Lon: 98.953°E</span><br>
+    <span style="font-size:0.7rem;color:#0969da;">⚠️ ต้นแบบเชิงวิจัย ไม่ใช่ระบบเตือนภัย</span>
   </div>
-  <div style="font-size:0.75rem;color:#7a5c3a;text-align:right;min-width:200px;">
+  <div style="font-size:0.75rem;color:#57606a;text-align:right;min-width:200px;">
     📅 เริ่มพัฒนา: <b>มกราคม 2568</b><br>
     🔄 อัปเดตล่าสุด: <b>{datetime.now().strftime('%d/%m/%Y %H:%M')}</b><br>
     © 2568 สงวนลิขสิทธิ์ ห้ามคัดลอกโดยไม่ได้รับอนุญาต
