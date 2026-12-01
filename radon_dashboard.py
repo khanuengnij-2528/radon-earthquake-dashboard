@@ -97,7 +97,8 @@ SHEET_URL   = "https://docs.google.com/spreadsheets/d/1NtKV_9fanjFD-mm-qVkUWQ-LG
 XLSX_URL    = "https://docs.google.com/spreadsheets/d/1ZXCX5H5YJzFdYyuIGZnpYmCBuKRbfz8rx9qT_ZXc8bc/export?format=xlsx&gid=2058199297"  # fallback only
 EQ_SHEET_ID = "1ZXCX5H5YJzFdYyuIGZnpYmCBuKRbfz8rx9qT_ZXc8bc"
 EQ_GID      = "2058199297"
-RADON_SHEET_NAME = "Radon_Validated"   # ชื่อแท็บ (worksheet) ที่ใช้ — ไม่ใช่ "ชีต1"
+RADON_SHEET_NAME  = "Radon_Validated"   # แท็บหลัก (ผ่านการตรวจยืนยัน)
+LEGACY_SHEET_NAME = "ชีต1"              # แท็บเก่า (OCR ดิบ) ใช้เมื่อเปิด "รวมข้อมูลเก่า"
 RADON_COL   = "Short Term (pCi/L)"
 TIME_COL    = "Timestamp"
 CACHE_TTL   = 300   # cache 5 นาที
@@ -119,10 +120,26 @@ def get_gspread_client():
     return gspread.authorize(creds)
 
 # ─── Real Data Loaders ────────────────────────────────────────────────────────
+def _parse_be_datetime(x):
+    """'2569-10-17 12:34:19' (พ.ศ.) → Timestamp ค.ศ. (ใช้สำรองเมื่อไม่มี Captured UTC)"""
+    try:
+        d, t = str(x).strip().split(" ")[:2]
+        y, m, dd = d.split("-")
+        y = int(y)
+        y = y - 543 if y > 2400 else y
+        return pd.Timestamp(f"{y:04d}-{m}-{dd} {t}")
+    except Exception:
+        return pd.NaT
+
+
 @st.cache_data(ttl=CACHE_TTL)
-def load_radon_data():
-    """ดึง Radon จาก Google Sheets → คืน pd.Series index=Timestamp
-    โครงสร้าง Sheet ใหม่: Timestamp (dd/mm/yyyy HH:MM:SS ค.ศ.), Short Term (pCi/L)
+def load_radon_data(days_avg=1, include_legacy=False):
+    """ดึงเรดอนจากแท็บ Radon_Validated (ผ่านการตรวจยืนยันแล้ว) → pd.Series index=เวลาไทย (ค.ศ.)
+
+    Radon_Validated: 1 ครั้งที่วัดมี 2 แถว คือ Days=1 (เฉลี่ย 1 วัน / Short Term) และ Days=7 (เฉลี่ย 7 วัน)
+      คอลัมน์ที่ใช้: Captured UTC (+7 ชม.), Days, Short (pCi/L), Record ID, Revision
+    include_legacy=True: เติมข้อมูลก่อนวันเริ่มของ Radon_Validated จากแท็บ ชีต1 (OCR ดิบ ยังไม่ผ่านการตรวจ)
+      โดยกรอง Days ตรงกับที่เลือก, ค่า 0 < x ≤ 100 และตัดเวลาซ้ำ
     """
     try:
         gc = get_gspread_client()
@@ -131,54 +148,54 @@ def load_radon_data():
             ws = sh.worksheet(RADON_SHEET_NAME)
         except Exception:
             raise ValueError(f"ไม่พบแท็บ '{RADON_SHEET_NAME}' — แท็บที่มี: {[w.title for w in sh.worksheets()]}")
-        df = pd.DataFrame(ws.get_all_records())
-        df.columns = df.columns.astype(str).str.strip()
+        v = pd.DataFrame(ws.get_all_records())
+        v.columns = v.columns.astype(str).str.strip()
+        missing = [c for c in ("Days", "Short (pCi/L)") if c not in v.columns]
+        if missing:
+            raise ValueError(f"แท็บ {RADON_SHEET_NAME} ไม่มีคอลัมน์ {missing} — คอลัมน์ที่เจอ: {list(v.columns)}")
 
-        # Timestamp อยู่ในรูปแบบ dd/mm/yyyy HH:MM:SS (ค.ศ. แล้ว ไม่ต้องแปลง)
-        if TIME_COL not in df.columns:
-            # ลองหาคอลัมน์ที่ชื่อใกล้เคียง
-            time_candidates = [c for c in df.columns if "time" in c.lower() or "stamp" in c.lower() or "date" in c.lower()]
-            if time_candidates:
-                df = df.rename(columns={time_candidates[0]: TIME_COL})
-            else:
-                raise ValueError(f"ไม่พบคอลัมน์ Timestamp columns={list(df.columns)}")
+        # เวลา: ใช้ Captured UTC (+7 ชม.) เป็นหลัก เพราะเป็น ISO ค.ศ. ชัดเจน
+        if "Captured UTC" in v.columns:
+            ts = pd.to_datetime(v["Captured UTC"], utc=True, errors="coerce").dt.tz_convert("Asia/Bangkok").dt.tz_localize(None)
+        elif "Captured Thailand" in v.columns:
+            ts = v["Captured Thailand"].apply(_parse_be_datetime)
+        else:
+            raise ValueError(f"ไม่พบคอลัมน์เวลา — คอลัมน์ที่เจอ: {list(v.columns)}")
+        v["_ts"] = ts
+        v["_days"] = pd.to_numeric(v["Days"], errors="coerce")
+        v["_val"]  = pd.to_numeric(v["Short (pCi/L)"], errors="coerce")
 
-        # แปลง Timestamp — รองรับทั้ง dd/mm/yyyy และ yyyy-mm-dd
-        def parse_timestamp(x):
-            s = str(x).strip()
-            # ลอง format dd/mm/yyyy HH:MM:SS ก่อน
-            for fmt in ["%d/%m/%Y %H:%M:%S", "%Y-%m-%d %H:%M:%S",
-                        "%d/%m/%Y %H:%M", "%Y-%m-%d %H:%M"]:
-                try:
-                    return pd.to_datetime(s, format=fmt)
-                except:
-                    pass
-            # fallback
-            return pd.to_datetime(s, errors="coerce")
+        # ถ้ามีหลาย Revision ของ Record เดียวกัน ใช้ revision ล่าสุด
+        if "Record ID" in v.columns and "Revision" in v.columns:
+            v["_rev"] = pd.to_numeric(v["Revision"], errors="coerce").fillna(0)
+            v = v.sort_values("_rev").drop_duplicates("Record ID", keep="last")
 
-        df[TIME_COL] = df[TIME_COL].apply(parse_timestamp)
-        df = df.dropna(subset=[TIME_COL]).set_index(TIME_COL).sort_index()
+        n_all = len(v)
+        v = v.dropna(subset=["_ts"])
+        v = v[v["_days"] == days_avg]
+        radon = pd.Series(v["_val"].values, index=pd.DatetimeIndex(v["_ts"]), name=RADON_COL).sort_index()
+        radon = radon.replace(0, np.nan).dropna()
+        radon = radon[radon <= 100]
+        radon = radon[~radon.index.duplicated(keep="last")]
+        valid_start = radon.index.min() if len(radon) else None
 
-        # ใช้ Short Term (pCi/L)
-        radon_col = RADON_COL  # "Short Term (pCi/L)"
-        if radon_col not in df.columns:
-            # หาคอลัมน์ที่ชื่อใกล้เคียง
-            short_candidates = [c for c in df.columns if "short" in c.lower()]
-            if not short_candidates:
-                short_candidates = [c for c in df.columns
-                                    if any(k in c.lower() for k in ("radon", "pci", "value", "ค่า"))]
-            if short_candidates:
-                radon_col = short_candidates[0]
-            else:
-                raise ValueError(f"ไม่พบคอลัมน์ Short Term columns={list(df.columns)}")
+        n_legacy = 0
+        if include_legacy and valid_start is not None:
+            lg = pd.DataFrame(sh.worksheet(LEGACY_SHEET_NAME).get_all_records())
+            lg.columns = lg.columns.astype(str).str.strip()
+            lt = pd.to_datetime(lg[TIME_COL], format="%d/%m/%Y %H:%M:%S", errors="coerce")
+            ld = pd.to_numeric(lg.get("Days"), errors="coerce")
+            lv = pd.to_numeric(lg[RADON_COL], errors="coerce")
+            m = lt.notna() & (ld == days_avg) & (lv > 0) & (lv <= 100) & (lt < valid_start)
+            old = pd.Series(lv[m].values, index=pd.DatetimeIndex(lt[m]), name=RADON_COL).sort_index()
+            old = old[~old.index.duplicated(keep="first")]
+            n_legacy = len(old)
+            radon = pd.concat([old, radon]).sort_index()
 
-        radon = pd.to_numeric(df[radon_col], errors="coerce").replace(0, np.nan)
-        radon = radon[radon <= 100]  # กรองค่าผิดปกติเกิน 100 pCi/L
-
-        # ลบแถวซ้ำ (ข้อมูลซ้ำ 3 แถวต่อครั้ง) — เก็บเฉพาะ unique timestamp
-        radon = radon[~radon.index.duplicated(keep="first")]
-
-        st.sidebar.markdown(f"📡 แท็บ: `{RADON_SHEET_NAME}` | คอลัมน์: `{radon_col}` | แถว: `{len(radon):,}`")
+        label = "เฉลี่ย 1 วัน" if days_avg == 1 else "เฉลี่ย 7 วัน"
+        st.sidebar.markdown(
+            f"📡 แท็บ: `{RADON_SHEET_NAME}` ({label}) | แถว: `{len(radon) - n_legacy:,}`"
+            + (f" + ชีต1 เก่า `{n_legacy:,}`" if include_legacy else ""))
         return radon
 
     except Exception as e:
@@ -378,26 +395,33 @@ with st.sidebar:
     days_ahead = st.slider("📆 Forecast Window (days)", 7, 60, 30)
 
     st.markdown("---")
+    radon_days = st.radio("📊 ค่าเรดอนที่ใช้", [1, 7],
+                          format_func=lambda d: "เฉลี่ย 1 วัน (Short Term)" if d == 1 else "เฉลี่ย 7 วัน")
+    use_legacy = st.toggle("รวมข้อมูลเก่าก่อน 17 ต.ค. 2026", value=False,
+                           help="เติมข้อมูลช่วงก่อนที่แท็บ Radon_Validated เริ่มบันทึก จากแท็บ ชีต1 (OCR ดิบ ยังไม่ผ่านการตรวจยืนยัน) "
+                                "ใช้เมื่อต้องการช่วงเวลายาวขึ้นสำหรับวิเคราะห์")
+
+    st.markdown("---")
     realtime = st.toggle("🔴 Real-time Simulation", value=True)
     refresh_sec = st.slider("Refresh every (sec)", 5, 60, 10, disabled=not realtime)
 
     st.markdown("---")
     st.markdown("**📍 Station Info**")
-    st.markdown("<span style='color:#e6edf3'>Lat: <b>18.795°N</b> &nbsp; Lon: <b>98.953°E</b></span>", unsafe_allow_html=True)
+    st.markdown("<span>Lat: <b>18.795°N</b> &nbsp; Lon: <b>98.953°E</b></span>", unsafe_allow_html=True)
     st.markdown("Location: Chiang Mai, TH")
 
 # ─── Load data ───────────────────────────────────────────────────────────────
 station = (18.795, 98.953)
 
 with st.spinner("🔄 กำลังดึงข้อมูลจาก Google Sheets และ Earthquake database..."):
-    radon_full = load_radon_data()
+    radon_full = load_radon_data(radon_days, use_legacy)
     eq_full    = load_eq_data()
 
 # สถานะข้อมูลใน sidebar
 data_ok   = len(radon_full) > 100 and len(eq_full) > 10
 src_label = "🟢 Live Data" if data_ok else "🟡 Mock Data (fallback)"
 st.sidebar.markdown(f"**Data source:** {src_label}")
-st.sidebar.markdown(f"<span style='color:#e6edf3'>Radon: <b>{len(radon_full):,}</b> rows | EQ: <b>{len(eq_full):,}</b> rows</span>", unsafe_allow_html=True)
+st.sidebar.markdown(f"<span>Radon: <b>{len(radon_full):,}</b> rows | EQ: <b>{len(eq_full):,}</b> rows</span>", unsafe_allow_html=True)
 
 # Filter by date range
 radon = radon_full.loc[start_date:end_date].copy()
@@ -971,6 +995,8 @@ with tab_verify:
 
     verify_df = pd.DataFrame(verify_rows)
     verify_df = verify_df.sort_values("Anomaly Date", ascending=False).reset_index(drop=True)
+    for _c in ("Δt (วัน)", "Max Mag"):   # คอลัมน์ผสมตัวเลขกับ "-" ต้องเป็นข้อความเพื่อให้ตารางแสดงได้
+        verify_df[_c] = verify_df[_c].astype(str)
 
     # ── กราฟ ──────────────────────────────────────────────────────────────────
     st.markdown("**📊 กราฟ: Peak Hazard ที่ทำนาย vs แผ่นดินไหวจริง**")
