@@ -97,6 +97,7 @@ SHEET_URL   = "https://docs.google.com/spreadsheets/d/1NtKV_9fanjFD-mm-qVkUWQ-LG
 XLSX_URL    = "https://docs.google.com/spreadsheets/d/1ZXCX5H5YJzFdYyuIGZnpYmCBuKRbfz8rx9qT_ZXc8bc/export?format=xlsx&gid=2058199297"  # fallback only
 EQ_SHEET_ID = "1ZXCX5H5YJzFdYyuIGZnpYmCBuKRbfz8rx9qT_ZXc8bc"
 EQ_GID      = "2058199297"
+RADON_SHEET_NAME = "Radon_Validated"   # ชื่อแท็บ (worksheet) ที่ใช้ — ไม่ใช่ "ชีต1"
 RADON_COL   = "Short Term (pCi/L)"
 TIME_COL    = "Timestamp"
 CACHE_TTL   = 300   # cache 5 นาที
@@ -125,9 +126,13 @@ def load_radon_data():
     """
     try:
         gc = get_gspread_client()
-        ws = gc.open_by_url(SHEET_URL).sheet1
+        sh = gc.open_by_url(SHEET_URL)
+        try:
+            ws = sh.worksheet(RADON_SHEET_NAME)
+        except Exception:
+            raise ValueError(f"ไม่พบแท็บ '{RADON_SHEET_NAME}' — แท็บที่มี: {[w.title for w in sh.worksheets()]}")
         df = pd.DataFrame(ws.get_all_records())
-        df.columns = df.columns.str.strip()
+        df.columns = df.columns.astype(str).str.strip()
 
         # Timestamp อยู่ในรูปแบบ dd/mm/yyyy HH:MM:SS (ค.ศ. แล้ว ไม่ต้องแปลง)
         if TIME_COL not in df.columns:
@@ -159,6 +164,9 @@ def load_radon_data():
         if radon_col not in df.columns:
             # หาคอลัมน์ที่ชื่อใกล้เคียง
             short_candidates = [c for c in df.columns if "short" in c.lower()]
+            if not short_candidates:
+                short_candidates = [c for c in df.columns
+                                    if any(k in c.lower() for k in ("radon", "pci", "value", "ค่า"))]
             if short_candidates:
                 radon_col = short_candidates[0]
             else:
@@ -170,7 +178,7 @@ def load_radon_data():
         # ลบแถวซ้ำ (ข้อมูลซ้ำ 3 แถวต่อครั้ง) — เก็บเฉพาะ unique timestamp
         radon = radon[~radon.index.duplicated(keep="first")]
 
-        st.sidebar.markdown(f"📡 Radon col: `{radon_col}` | rows after dedup: `{len(radon):,}`")
+        st.sidebar.markdown(f"📡 แท็บ: `{RADON_SHEET_NAME}` | คอลัมน์: `{radon_col}` | แถว: `{len(radon):,}`")
         return radon
 
     except Exception as e:
