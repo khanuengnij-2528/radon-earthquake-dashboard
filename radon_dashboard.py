@@ -103,6 +103,12 @@ RADON_COL   = "Short Term (pCi/L)"
 TIME_COL    = "Timestamp"
 CACHE_TTL   = 300   # cache 5 นาที
 
+# ─── Language (ไทย / English) ─────────────────────────────────────────────────
+LANG = "th"
+def tr(th, en):
+    """เลือกข้อความตามภาษาที่ผู้ใช้เลือกใน sidebar (ไทย/English)"""
+    return th if LANG == "th" else en
+
 # ─── Google Sheets Auth (Streamlit Secrets) ───────────────────────────────────
 @st.cache_resource
 def get_gspread_client():
@@ -133,7 +139,7 @@ def _parse_be_datetime(x):
 
 
 @st.cache_data(ttl=CACHE_TTL)
-def load_radon_data(days_avg=1, include_legacy=False):
+def load_radon_data(days_avg=1, include_legacy=False, lang="th"):
     """ดึงเรดอนจากแท็บ Radon_Validated (ผ่านการตรวจยืนยันแล้ว) → pd.Series index=เวลาไทย (ค.ศ.)
 
     Radon_Validated: 1 ครั้งที่วัดมี 2 แถว คือ Days=1 (เฉลี่ย 1 วัน / Short Term) และ Days=7 (เฉลี่ย 7 วัน)
@@ -147,12 +153,14 @@ def load_radon_data(days_avg=1, include_legacy=False):
         try:
             ws = sh.worksheet(RADON_SHEET_NAME)
         except Exception:
-            raise ValueError(f"ไม่พบแท็บ '{RADON_SHEET_NAME}' — แท็บที่มี: {[w.title for w in sh.worksheets()]}")
+            raise ValueError(tr(f"ไม่พบแท็บ '{RADON_SHEET_NAME}' — แท็บที่มี: {[w.title for w in sh.worksheets()]}",
+                                f"Worksheet '{RADON_SHEET_NAME}' not found — available: {[w.title for w in sh.worksheets()]}"))
         v = pd.DataFrame(ws.get_all_records())
         v.columns = v.columns.astype(str).str.strip()
         missing = [c for c in ("Days", "Short (pCi/L)") if c not in v.columns]
         if missing:
-            raise ValueError(f"แท็บ {RADON_SHEET_NAME} ไม่มีคอลัมน์ {missing} — คอลัมน์ที่เจอ: {list(v.columns)}")
+            raise ValueError(tr(f"แท็บ {RADON_SHEET_NAME} ไม่มีคอลัมน์ {missing} — คอลัมน์ที่เจอ: {list(v.columns)}",
+                                f"Worksheet {RADON_SHEET_NAME} is missing columns {missing} — found: {list(v.columns)}"))
 
         # เวลา: ใช้ Captured UTC (+7 ชม.) เป็นหลัก เพราะเป็น ISO ค.ศ. ชัดเจน
         if "Captured UTC" in v.columns:
@@ -160,7 +168,8 @@ def load_radon_data(days_avg=1, include_legacy=False):
         elif "Captured Thailand" in v.columns:
             ts = v["Captured Thailand"].apply(_parse_be_datetime)
         else:
-            raise ValueError(f"ไม่พบคอลัมน์เวลา — คอลัมน์ที่เจอ: {list(v.columns)}")
+            raise ValueError(tr(f"ไม่พบคอลัมน์เวลา — คอลัมน์ที่เจอ: {list(v.columns)}",
+                                f"Time column not found — found: {list(v.columns)}"))
         v["_ts"] = ts
         v["_days"] = pd.to_numeric(v["Days"], errors="coerce")
         v["_val"]  = pd.to_numeric(v["Short (pCi/L)"], errors="coerce")
@@ -192,18 +201,20 @@ def load_radon_data(days_avg=1, include_legacy=False):
             n_legacy = len(old)
             radon = pd.concat([old, radon]).sort_index()
 
-        label = "เฉลี่ย 1 วัน" if days_avg == 1 else "เฉลี่ย 7 วัน"
+        label = tr("เฉลี่ย 1 วัน", "1-day avg") if days_avg == 1 else tr("เฉลี่ย 7 วัน", "7-day avg")
         st.sidebar.markdown(
-            f"📡 แท็บ: `{RADON_SHEET_NAME}` ({label}) | แถว: `{len(radon) - n_legacy:,}`"
-            + (f" + ชีต1 เก่า `{n_legacy:,}`" if include_legacy else ""))
+            tr(f"📡 แท็บ: `{RADON_SHEET_NAME}` ({label}) | แถว: `{len(radon) - n_legacy:,}`",
+               f"📡 Sheet: `{RADON_SHEET_NAME}` ({label}) | rows: `{len(radon) - n_legacy:,}`")
+            + (tr(f" + ชีต1 เก่า `{n_legacy:,}`", f" + legacy `{n_legacy:,}`") if include_legacy else ""))
         return radon
 
     except Exception as e:
-        st.warning(f"⚠️ ไม่สามารถดึงข้อมูล Radon ได้: {e}\n→ ใช้ Mock Data แทน")
+        st.warning(tr(f"⚠️ ไม่สามารถดึงข้อมูล Radon ได้: {e}\n→ ใช้ Mock Data แทน",
+                      f"⚠️ Could not load radon data: {e}\n→ using mock data instead"))
         return _mock_radon()
 
 @st.cache_data(ttl=CACHE_TTL)
-def load_eq_data():
+def load_eq_data(lang="th"):
     """ดึง Earthquake จาก Google Sheets ผ่าน gspread (ใช้ Service Account เดิม)"""
     try:
         gc  = get_gspread_client()
@@ -221,12 +232,12 @@ def load_eq_data():
         eq = pd.DataFrame(records)
 
         if eq.empty:
-            raise ValueError("ไม่มีข้อมูลใน sheet")
+            raise ValueError(tr("ไม่มีข้อมูลใน sheet", "No data in sheet"))
 
         # หาคอลัมน์เวลา
         time_col = next((c for c in eq.columns if "time" in c.lower() or "วัน" in c.lower()), None)
         if time_col is None:
-            raise ValueError(f"ไม่พบคอลัมน์เวลา columns={list(eq.columns)}")
+            raise ValueError(tr(f"ไม่พบคอลัมน์เวลา columns={list(eq.columns)}", f"Time column not found, columns={list(eq.columns)}"))
         eq = eq.rename(columns={time_col: "Time (Thailand)"})
 
         eq["Time (Thailand)"] = pd.to_datetime(eq["Time (Thailand)"], errors="coerce")
@@ -254,7 +265,8 @@ def load_eq_data():
         return eq
 
     except Exception as e:
-        st.warning(f"⚠️ ไม่สามารถดึงข้อมูล Earthquake ได้: {e}\n→ ใช้ Mock Data แทน")
+        st.warning(tr(f"⚠️ ไม่สามารถดึงข้อมูล Earthquake ได้: {e}\n→ ใช้ Mock Data แทน",
+                      f"⚠️ Could not load earthquake data: {e}\n→ using mock data instead"))
         return _mock_eq()
 
 # ─── Fallback Mock Data (ใช้เมื่อเชื่อมไม่ได้) ────────────────────────────────
@@ -373,13 +385,15 @@ def dark_layout(fig, title="", height=380):
 
 # ─── Sidebar ─────────────────────────────────────────────────────────────────
 with st.sidebar:
-    st.markdown("### 🔬 Dashboard Controls")
+    _lang_choice = st.radio("🌐 Language / ภาษา", ["ไทย", "English"], horizontal=True, key="lang_radio")
+    LANG = "th" if _lang_choice == "ไทย" else "en"
+    st.markdown(tr("### 🔬 ตั้งค่าแดชบอร์ด", "### 🔬 Dashboard Controls"))
     st.markdown("---")
 
     _today = datetime.today().date()
     _start_default = datetime(2026,1,23).date()
     date_range = st.date_input(
-        "📅 Date Range",
+        tr("📅 ช่วงวันที่", "📅 Date Range"),
         value=(_start_default, _today),
         min_value=datetime(2025,1,1).date(),
         max_value=_today
@@ -388,40 +402,45 @@ with st.sidebar:
     end_date   = pd.to_datetime(date_range[1]) if len(date_range)==2 else pd.to_datetime(_today)
 
     mag_threshold = st.slider(
-        "⚡ Magnitude Threshold (Forecast)",
+        tr("⚡ เกณฑ์ขนาดแผ่นดินไหว (พยากรณ์)", "⚡ Magnitude Threshold (Forecast)"),
         min_value=1.0, max_value=10.0, value=4.0, step=0.5
     )
-    radius_km = st.slider("📡 Radius (km)", 100, 1000, 1000, step=100)
-    days_ahead = st.slider("📆 Forecast Window (days)", 7, 60, 30)
+    radius_km = st.slider(tr("📡 รัศมี (กม.)", "📡 Radius (km)"), 100, 1000, 1000, step=100)
+    days_ahead = st.slider(tr("📆 ช่วงพยากรณ์ (วัน)", "📆 Forecast Window (days)"), 7, 60, 30)
 
     st.markdown("---")
-    radon_days = st.radio("📊 ค่าเรดอนที่ใช้", [1, 7],
-                          format_func=lambda d: "เฉลี่ย 1 วัน (Short Term)" if d == 1 else "เฉลี่ย 7 วัน")
-    use_legacy = st.toggle("รวมข้อมูลเก่าก่อน 17 ต.ค. 2026", value=False,
-                           help="เติมข้อมูลช่วงก่อนที่แท็บ Radon_Validated เริ่มบันทึก จากแท็บ ชีต1 (OCR ดิบ ยังไม่ผ่านการตรวจยืนยัน) "
-                                "ใช้เมื่อต้องการช่วงเวลายาวขึ้นสำหรับวิเคราะห์")
+    radon_days = st.radio(tr("📊 ค่าเรดอนที่ใช้", "📊 Radon value used"), [1, 7],
+                          format_func=lambda d: tr("เฉลี่ย 1 วัน (Short Term)", "1-day average (Short Term)") if d == 1
+                                                else tr("เฉลี่ย 7 วัน", "7-day average"))
+    use_legacy = st.toggle(tr("รวมข้อมูลเก่าก่อน 17 ต.ค. 2026", "Include legacy data before 17 Oct 2026"), value=False,
+                           help=tr("เติมข้อมูลช่วงก่อนที่แท็บ Radon_Validated เริ่มบันทึก จากแท็บ ชีต1 (OCR ดิบ ยังไม่ผ่านการตรวจยืนยัน) "
+                                "ใช้เมื่อต้องการช่วงเวลายาวขึ้นสำหรับวิเคราะห์",
+                                "Fills the period before Radon_Validated starts, from the legacy sheet (raw OCR, not yet validated). "
+                                "Use it when you need a longer period for analysis."))
 
     st.markdown("---")
-    realtime = st.toggle("🔴 Real-time Simulation", value=True)
-    refresh_sec = st.slider("Refresh every (sec)", 5, 60, 10, disabled=not realtime)
+    realtime = st.toggle(tr("🔴 จำลองเรียลไทม์", "🔴 Real-time Simulation"), value=True)
+    refresh_sec = st.slider(tr("รีเฟรชทุก (วินาที)", "Refresh every (sec)"), 5, 60, 10, disabled=not realtime)
 
     st.markdown("---")
-    st.markdown("**📍 Station Info**")
-    st.markdown("<span>Lat: <b>18.795°N</b> &nbsp; Lon: <b>98.953°E</b></span>", unsafe_allow_html=True)
-    st.markdown("Location: Chiang Mai, TH")
+    st.markdown(tr("**📍 ข้อมูลสถานี**", "**📍 Station Info**"))
+    st.markdown(tr("<span>ละติจูด: <b>18.795°N</b> &nbsp; ลองจิจูด: <b>98.953°E</b></span>",
+                   "<span>Lat: <b>18.795°N</b> &nbsp; Lon: <b>98.953°E</b></span>"), unsafe_allow_html=True)
+    st.markdown(tr("ที่ตั้ง: เชียงใหม่", "Location: Chiang Mai, TH"))
 
 # ─── Load data ───────────────────────────────────────────────────────────────
 station = (18.795, 98.953)
 
-with st.spinner("🔄 กำลังดึงข้อมูลจาก Google Sheets และ Earthquake database..."):
-    radon_full = load_radon_data(radon_days, use_legacy)
-    eq_full    = load_eq_data()
+with st.spinner(tr("🔄 กำลังดึงข้อมูลจาก Google Sheets และ Earthquake database...", "🔄 Loading data from Google Sheets and the earthquake database...")):
+    radon_full = load_radon_data(radon_days, use_legacy, LANG)
+    eq_full    = load_eq_data(LANG)
 
 # สถานะข้อมูลใน sidebar
 data_ok   = len(radon_full) > 100 and len(eq_full) > 10
-src_label = "🟢 Live Data" if data_ok else "🟡 Mock Data (fallback)"
-st.sidebar.markdown(f"**Data source:** {src_label}")
-st.sidebar.markdown(f"<span>Radon: <b>{len(radon_full):,}</b> rows | EQ: <b>{len(eq_full):,}</b> rows</span>", unsafe_allow_html=True)
+src_label = tr("🟢 ข้อมูลจริง", "🟢 Live Data") if data_ok else tr("🟡 ข้อมูลจำลอง (สำรอง)", "🟡 Mock Data (fallback)")
+st.sidebar.markdown(tr(f"**แหล่งข้อมูล:** {src_label}", f"**Data source:** {src_label}"))
+st.sidebar.markdown(tr(f"<span>เรดอน: <b>{len(radon_full):,}</b> แถว | แผ่นดินไหว: <b>{len(eq_full):,}</b> แถว</span>",
+                       f"<span>Radon: <b>{len(radon_full):,}</b> rows | EQ: <b>{len(eq_full):,}</b> rows</span>"), unsafe_allow_html=True)
 
 # Filter by date range
 radon = radon_full.loc[start_date:end_date].copy()
@@ -490,28 +509,35 @@ st.markdown(f"""
             margin-bottom:12px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
   <div>
     <span style="font-size:1.3rem;font-weight:700;color:#1f2328;">🔬 Radon & Earthquake Hazard Dashboard</span>
-    <span style="margin-left:8px;background:#eaeef2;border:1px solid #d0d7de;border-radius:999px;padding:2px 10px;font-size:0.7rem;font-weight:600;color:#0a3069;">ต้นแบบเชิงวิจัย</span>
+    <span style="margin-left:8px;background:#eaeef2;border:1px solid #d0d7de;border-radius:999px;padding:2px 10px;font-size:0.7rem;font-weight:600;color:#0a3069;">{tr("ต้นแบบเชิงวิจัย", "Research prototype")}</span>
     <div style="font-size:0.78rem;color:#57606a;margin-top:2px;">
-      iRES-MCM · RMUTI &nbsp;|&nbsp; สถานีเชียงใหม่ ({station[0]}°N, {station[1]}°E) &nbsp;|&nbsp; รัศมี {radius_km} กม.
+      iRES-MCM · RMUTI &nbsp;|&nbsp; {tr("สถานีเชียงใหม่", "Chiang Mai Station")} ({station[0]}°N, {station[1]}°E) &nbsp;|&nbsp; {tr(f"รัศมี {radius_km} กม.", f"Radius {radius_km} km")}
     </div>
   </div>
   <div style="text-align:right;font-size:0.78rem;color:#57606a;">
     <span class="live-dot"></span><b style="color:#2e8b57;">LIVE</b> &nbsp;{now_str}<br>
-    เรดอนล่าสุด: <b style="color:{'#2e8b57' if _stale_days <= 1 else '#c0392b'};">{_last_radon:%d/%m/%Y %H:%M}</b>
-    &nbsp;|&nbsp; แผ่นดินไหวล่าสุด: <b style="color:{'#2e8b57' if _eq_age_days <= 7 else '#b7791f'};">{_last_eq:%d/%m/%Y}</b>
+    {tr("เรดอนล่าสุด", "Latest radon")}: <b style="color:{'#2e8b57' if _stale_days <= 1 else '#c0392b'};">{_last_radon:%d/%m/%Y %H:%M}</b>
+    &nbsp;|&nbsp; {tr("แผ่นดินไหวล่าสุด", "Latest EQ")}: <b style="color:{'#2e8b57' if _eq_age_days <= 7 else '#b7791f'};">{_last_eq:%d/%m/%Y}</b>
   </div>
 </div>
 """, unsafe_allow_html=True)
-st.info("ℹ️ แดชบอร์ดนี้เป็นต้นแบบเชิงวิจัยสำหรับเฝ้าระวังและศึกษาความสัมพันธ์ระหว่างเรดอนกับแผ่นดินไหว "
-        "ไม่ใช่ระบบเตือนภัยและไม่ใช่คำพยากรณ์ — โปรดติดตามประกาศอย่างเป็นทางการจากกรมอุตุนิยมวิทยา")
+st.info(tr("ℹ️ แดชบอร์ดนี้เป็นต้นแบบเชิงวิจัยสำหรับเฝ้าระวังและศึกษาความสัมพันธ์ระหว่างเรดอนกับแผ่นดินไหว "
+           "ไม่ใช่ระบบเตือนภัยและไม่ใช่คำพยากรณ์ — โปรดติดตามประกาศอย่างเป็นทางการจากกรมอุตุนิยมวิทยา",
+           "ℹ️ This dashboard is a research prototype for monitoring and studying the relationship between radon and earthquakes. "
+           "It is not an early-warning system and not a prediction — please follow official announcements from the Thai Meteorological Department."))
 if len(_bad_eq) > 0:
-    st.error(f"🚩 พบข้อมูลแผ่นดินไหว {len(_bad_eq)} แถวที่พิกัดหรือขนาดผิดปกติ (เช่น คอลัมน์เลื่อน) "
-             f"ล่าสุดที่ {_bad_eq['Time (Thailand)'].max():%d/%m/%Y %H:%M} — ตรวจสอบชีต earthquakes_info "
-             "ผลวิเคราะห์อาจคลาดเคลื่อนจนกว่าจะแก้")
+    st.error(tr(f"🚩 พบข้อมูลแผ่นดินไหว {len(_bad_eq)} แถวที่พิกัดหรือขนาดผิดปกติ (เช่น คอลัมน์เลื่อน) "
+                f"ล่าสุดที่ {_bad_eq['Time (Thailand)'].max():%d/%m/%Y %H:%M} — ตรวจสอบชีต earthquakes_info "
+                "ผลวิเคราะห์อาจคลาดเคลื่อนจนกว่าจะแก้",
+                f"🚩 Found {len(_bad_eq)} earthquake rows with impossible coordinates or magnitude (e.g. shifted columns), "
+                f"latest at {_bad_eq['Time (Thailand)'].max():%d/%m/%Y %H:%M} — check the earthquakes_info sheet. "
+                "Results may be inaccurate until fixed."))
 if _eq_age_days > 7:
-    st.warning(f"⚠️ ข้อมูลแผ่นดินไหวล่าสุดคือ {_last_eq:%d/%m/%Y} (เก่า {_eq_age_days:.0f} วัน) — อัปเดตชีต earthquakes_info เพื่อให้ผลเป็นปัจจุบัน")
+    st.warning(tr(f"⚠️ ข้อมูลแผ่นดินไหวล่าสุดคือ {_last_eq:%d/%m/%Y} (เก่า {_eq_age_days:.0f} วัน) — อัปเดตชีต earthquakes_info เพื่อให้ผลเป็นปัจจุบัน",
+                  f"⚠️ Latest earthquake record is {_last_eq:%d/%m/%Y} ({_eq_age_days:.0f} days old) — update the earthquakes_info sheet to keep results current"))
 if _stale_days > 1:
-    st.warning(f"⚠️ ข้อมูลเรดอนไม่ได้อัปเดตมา {_stale_days:.1f} วัน (ล่าสุด {_last_radon:%d/%m/%Y %H:%M}) — โปรดตรวจสอบเครื่องวัดหรือระบบส่งข้อมูล")
+    st.warning(tr(f"⚠️ ข้อมูลเรดอนไม่ได้อัปเดตมา {_stale_days:.1f} วัน (ล่าสุด {_last_radon:%d/%m/%Y %H:%M}) — โปรดตรวจสอบเครื่องวัดหรือระบบส่งข้อมูล",
+                  f"⚠️ Radon data has not been updated for {_stale_days:.1f} days (latest {_last_radon:%d/%m/%Y %H:%M}) — please check the sensor or data pipeline"))
 
 # ─── KPI Row ─────────────────────────────────────────────────────────────────
 c1,c2,c3,c4,c5 = st.columns(5)
@@ -526,14 +552,14 @@ _lvl_color = {"LOW":"#2e8b57","MODERATE":"#b7791f","HIGH":"#d9622b","VERY HIGH":
 _lvl_bg    = {"LOW":"#e3f4e8","MODERATE":"#fdf1d0","HIGH":"#fde6d6","VERY HIGH":"#fbdcd8"}.get(_lvl,"#e3f4e8")
 c1.markdown(f"""
 <div style="background:{_lvl_bg};border:2px solid {_lvl_color};border-radius:10px;padding:10px 14px;min-height:112px;">
-  <div style="font-size:0.72rem;color:#57606a;">ความเสี่ยงวันนี้ (M≥{mag_threshold})</div>
+  <div style="font-size:0.72rem;color:#57606a;">{tr("ความเสี่ยงวันนี้", "Today's risk")} (M≥{mag_threshold})</div>
   <div style="font-size:1.9rem;font-weight:800;color:{_lvl_color};line-height:1.2;">● {_lvl}</div>
-  <div style="font-size:0.72rem;color:#57606a;">hazard {_h0:.3f} · ใน {days_ahead} วัน เสี่ยงสูง {n_high} วัน</div>
+  <div style="font-size:0.72rem;color:#57606a;">hazard {_h0:.3f} · {tr(f"ใน {days_ahead} วัน เสี่ยงสูง {n_high} วัน", f"{n_high} high-risk days in {days_ahead}")}</div>
 </div>""", unsafe_allow_html=True)
-c2.metric("🌫️ Anomaly ล่าสุด", f"{latest_radon:.2f} pCi/L", f"{latest_radon-upper:+.1f} เทียบขอบ IQR")
-c3.metric("⚠️ Anomaly ทั้งหมด", f"{len(radon_anom):,}", f"ขอบบน IQR: {upper:.2f}")
-c4.metric("🌍 แผ่นดินไหวใกล้สถานี", f"{eq_count} ครั้ง", f"M≥{mag_threshold}, R≤{radius_km} กม.")
-c5.metric("📈 วัน hazard สูงสุด", f"Day {peak_day}", f"สูงสุด: {haz_df['hazard'].max():.3f}")
+c2.metric(tr("🌫️ Anomaly ล่าสุด", "🌫️ Latest anomaly"), f"{latest_radon:.2f} pCi/L", f"{latest_radon-upper:+.1f} " + tr("เทียบขอบ IQR", "vs IQR bound"))
+c3.metric(tr("⚠️ Anomaly ทั้งหมด", "⚠️ Total anomalies"), f"{len(radon_anom):,}", tr(f"ขอบบน IQR: {upper:.2f}", f"IQR upper: {upper:.2f}"))
+c4.metric(tr("🌍 แผ่นดินไหวใกล้สถานี", "🌍 Nearby earthquakes"), tr(f"{eq_count} ครั้ง", f"{eq_count} events"), tr(f"M≥{mag_threshold}, R≤{radius_km} กม.", f"M≥{mag_threshold}, R≤{radius_km} km"))
+c5.metric(tr("📈 วัน hazard สูงสุด", "📈 Peak hazard day"), f"Day {peak_day}", tr(f"สูงสุด: {haz_df['hazard'].max():.3f}", f"Max: {haz_df['hazard'].max():.3f}"))
 
 st.markdown("<br>", unsafe_allow_html=True)
 
@@ -552,7 +578,7 @@ st.markdown("""
 """, unsafe_allow_html=True)
 
 tab_radon, tab_map, tab_fc, tab_stats, tab_verify = st.tabs([
-    "📡 เรดอน", "🌍 แผ่นดินไหว", "🚨 พยากรณ์ความเสี่ยง", "📈 สถิติ Precursor", "✅ ตรวจสอบย้อนหลัง"
+    tr("📡 เรดอน", "📡 Radon"), tr("🌍 แผ่นดินไหว", "🌍 Earthquakes"), tr("🚨 พยากรณ์ความเสี่ยง", "🚨 Risk forecast"), tr("📈 สถิติ Precursor", "📈 Precursor stats"), tr("✅ ตรวจสอบย้อนหลัง", "✅ Back-testing")
 ])
 tab_surv = tab_corr = tab_stats   # Section 3,4,6 อยู่แท็บสถิติ
 tab_opt = tab_verify              # Section 7,8 อยู่แท็บตรวจสอบย้อนหลัง
@@ -561,8 +587,8 @@ with tab_radon:
     # ═══════════════════════════════════════════════════════════════════════════
     # SECTION 1 — Radon Time Series
     # ═══════════════════════════════════════════════════════════════════════════
-    st.markdown('<div class="section-header">📊 กราฟเรดอนและจุดผิดปกติ (Anomaly)</div>', unsafe_allow_html=True)
-    st.caption("Anomaly = ค่าที่สูงกว่าขอบบน Rolling IQR (Q3 + 1.5×IQR ของ 30 วันย้อนหลัง) · ลากบนกราฟเพื่อซูมได้")
+    st.markdown(f'<div class="section-header">{tr("📊 กราฟเรดอนและจุดผิดปกติ (Anomaly)", "📊 Radon time series & anomalies")}</div>', unsafe_allow_html=True)
+    st.caption(tr("Anomaly = ค่าที่สูงกว่าขอบบน Rolling IQR (Q3 + 1.5×IQR ของ 30 วันย้อนหลัง) · ลากบนกราฟเพื่อซูมได้", "Anomaly = a value above the Rolling IQR upper bound (Q3 + 1.5×IQR over the previous 30 days) · drag on the chart to zoom"))
 
     # downsample for display (max 2000 pts)
     step = max(1, len(radon)//2000)
@@ -572,7 +598,7 @@ with tab_radon:
     fig1 = go.Figure()
     fig1.add_trace(go.Scatter(
         x=radon_plot.index, y=radon_plot.values,
-        mode="lines", name="Radon (pCi/L)",
+        mode="lines", name=tr("เรดอน (pCi/L)", "Radon (pCi/L)"),
         line=dict(color="#388bfd", width=1.2), opacity=0.85
     ))
     fig1.add_trace(go.Scatter(
@@ -582,7 +608,7 @@ with tab_radon:
                     line=dict(color="#ff7b72", width=1))
     ))
     fig1.add_hline(y=float(upper), line_dash="dash", line_color="#f0883e",
-                   annotation_text=f"Global IQR Upper = {upper:.2f}", annotation_font_color="#f0883e")
+                   annotation_text=tr(f"ขอบบน IQR (ทั้งช่วง) = {upper:.2f}", f"Global IQR Upper = {upper:.2f}"), annotation_font_color="#f0883e")
     # Rolling IQR upper bound
     upper_r = upper_rolling.dropna()
     if len(upper_r) > 0:
@@ -590,12 +616,12 @@ with tab_radon:
         fig1.add_trace(go.Scatter(
             x=upper_r.iloc[::step_r].index,
             y=upper_r.iloc[::step_r].values,
-            mode="lines", name="Rolling IQR Upper (30d)",
+            mode="lines", name=tr("ขอบบน Rolling IQR (30 วัน)", "Rolling IQR Upper (30d)"),
             line=dict(color="#e3b341", width=1.2, dash="dot"), opacity=0.8
         ))
     fig1.add_hline(y=float(Q3), line_dash="dot", line_color="#3fb950",
                    annotation_text=f"Q3={Q3:.2f}", annotation_font_color="#3fb950")
-    dark_layout(fig1, f"Radon Short Term — {len(radon_anom)} anomalies detected", height=300)
+    dark_layout(fig1, tr(f"เรดอน Short Term — พบ Anomaly {len(radon_anom)} จุด", f"Radon Short Term — {len(radon_anom)} anomalies detected"), height=300)
     st.plotly_chart(fig1, use_container_width=True)
 
 
@@ -603,15 +629,15 @@ with tab_map:
     # ═══════════════════════════════════════════════════════════════════════════
     # SECTION 2 — Earthquake Map
     # ═══════════════════════════════════════════════════════════════════════════
-    st.markdown('<div class="section-header">🗺️ แผนที่แผ่นดินไหว</div>', unsafe_allow_html=True)
-    st.caption("จุดแต่ละจุดคือแผ่นดินไหวในรัศมีที่เลือก สีและขนาดตามความแรง (Magnitude)")
+    st.markdown(f'<div class="section-header">{tr("🗺️ แผนที่แผ่นดินไหว", "🗺️ Earthquake map")}</div>', unsafe_allow_html=True)
+    st.caption(tr("จุดแต่ละจุดคือแผ่นดินไหวในรัศมีที่เลือก สีและขนาดตามความแรง (Magnitude)", "Each dot is an earthquake within the selected radius; colour and size follow magnitude"))
 
     col_map, col_eq_stats = st.columns([3,1])
     with col_map:
         eq_map = eq_near.copy()
         eq_map["mag_size"] = (eq_map["Magnitude"] - 2) * 5
         eq_map["label"] = eq_map.apply(
-            lambda r: f"M{r['Magnitude']:.1f} | {r['Time (Thailand)'].strftime('%Y-%m-%d')}<br>Dist: {r['distance_km']:.0f} km",
+            lambda r: f"M{r['Magnitude']:.1f} | {r['Time (Thailand)'].strftime('%Y-%m-%d')}<br>{tr('ระยะ', 'Dist')}: {r['distance_km']:.0f} {tr('กม.', 'km')}",
             axis=1)
         fig_map = go.Figure()
         # EQ scatter
@@ -623,19 +649,19 @@ with tab_map:
                 size=eq_map["mag_size"].clip(3,25).tolist(),
                 color=eq_map["Magnitude"].tolist(),
                 colorscale=[[0,"#3fb950"],[0.4,"#e3b341"],[0.7,"#f0883e"],[1,"#ff7b72"]],
-                colorbar=dict(title="Mag", thickness=10, len=0.6),
+                colorbar=dict(title=tr("ขนาด", "Mag"), thickness=10, len=0.6),
                 opacity=0.75, line=dict(width=0)
             ),
-            text=eq_map["label"].tolist(), hoverinfo="text", name="Earthquakes"
+            text=eq_map["label"].tolist(), hoverinfo="text", name=tr("แผ่นดินไหว", "Earthquakes")
         ))
         # Station
         fig_map.add_trace(go.Scattergeo(
             lat=[station[0]], lon=[station[1]],
             mode="markers+text",
             marker=dict(size=14, color="#f1c40f", symbol="star"),
-            text=["📡 Station"], textposition="top center",
+            text=[tr("📡 สถานี", "📡 Station")], textposition="top center",
             textfont=dict(color="#f1c40f", size=11),
-            name="Radon Station", hoverinfo="name"
+            name=tr("สถานีวัดเรดอน", "Radon Station"), hoverinfo="name"
         ))
         fig_map.update_geos(
             center=dict(lat=station[0], lon=station[1]),
@@ -650,13 +676,13 @@ with tab_map:
             paper_bgcolor=PLOT_BG, font=dict(color=FONT_COLOR),
             height=380, margin=dict(l=0,r=0,t=30,b=0),
             legend=dict(bgcolor="rgba(0,0,0,0)", font=dict(size=10)),
-            title=dict(text=f"EQ locations within {radius_km} km (N={len(eq_near)})",
+            title=dict(text=tr(f"ตำแหน่งแผ่นดินไหวในรัศมี {radius_km} กม. (N={len(eq_near)})", f"EQ locations within {radius_km} km (N={len(eq_near)})"),
                        font=dict(color=FONT_COLOR, size=12), x=0.01)
         )
         st.plotly_chart(fig_map, use_container_width=True)
 
     with col_eq_stats:
-        st.markdown("**📊 EQ Stats**")
+        st.markdown(tr("**📊 สถิติแผ่นดินไหว**", "**📊 EQ Stats**"))
         for m, color in [(3.0,"#2e8b57"),(4.0,"#c8860a"),(5.0,"#c05000"),(6.0,"#c0392b")]:
             cnt = int((eq_near["Magnitude"]>=m).sum())
             st.markdown(f"""
@@ -670,7 +696,7 @@ with tab_map:
         <div style="background:#ffffff;border:1px solid #d0d7de;border-radius:8px;
                     padding:10px;margin-bottom:8px;text-align:center;">
           <div style="font-size:1.4rem;font-weight:700;color:#c0392b;">{max_mag:.1f}</div>
-          <div style="font-size:0.72rem;color:#57606a;">Max Magnitude</div>
+          <div style="font-size:0.72rem;color:#57606a;">{tr("ขนาดสูงสุด", "Max Magnitude")}</div>
         </div>""", unsafe_allow_html=True)
 
         # Detection capability
@@ -690,8 +716,8 @@ with tab_map:
         <div style="background:#ffffff;border:1px solid #d0d7de;border-radius:8px;
                     padding:10px;margin-bottom:8px;text-align:center;">
           <div style="font-size:1.4rem;font-weight:700;color:{detect_color};">{detect_pct:.1f}%</div>
-          <div style="font-size:0.72rem;color:#57606a;">🎯 จับสัญญาณ EQ ได้</div>
-          <div style="font-size:0.65rem;color:#6e7781;">M≥{mag_threshold} ใน 30 วันหลัง Anomaly</div>
+          <div style="font-size:0.72rem;color:#57606a;">{tr("🎯 จับสัญญาณ EQ ได้", "🎯 EQ signals detected")}</div>
+          <div style="font-size:0.65rem;color:#6e7781;">{tr(f"M≥{mag_threshold} ใน 30 วันหลัง Anomaly", f"M≥{mag_threshold} within 30 days after an anomaly")}</div>
         </div>""", unsafe_allow_html=True)
 
 
@@ -702,8 +728,8 @@ with tab_surv:
     col3, col4 = st.columns(2)
 
     with col3:
-        st.markdown('<div class="section-header">📦 ระยะเวลาก่อนเกิดแผ่นดินไหว (Δt)</div>', unsafe_allow_html=True)
-        st.caption("แต่ละกล่องคือจำนวนวันจากที่เรดอนผิดปกติจนเกิดแผ่นดินไหว แยกตามความแรง")
+        st.markdown(f'<div class="section-header">{tr("📦 ระยะเวลาก่อนเกิดแผ่นดินไหว (Δt)", "📦 Lead time before earthquakes (Δt)")}</div>', unsafe_allow_html=True)
+        st.caption(tr("แต่ละกล่องคือจำนวนวันจากที่เรดอนผิดปกติจนเกิดแผ่นดินไหว แยกตามความแรง", "Each box shows the days from a radon anomaly until an earthquake, grouped by magnitude"))
 
         groups_data = {"3≤M<4": dt_3_4.values, "4≤M<5": dt_4_5.values, "M≥5": dt_5up.values}
         groups_data = {k: v for k, v in groups_data.items() if len(v) > 0}
@@ -723,24 +749,24 @@ with tab_surv:
             # Mann-Whitney annotation
             if len(dt_4_5)>1 and len(dt_5up)>1:
                 stat, p = mannwhitneyu(dt_4_5, dt_5up, alternative="two-sided")
-                annot = f"M-W U test (M4 vs M5): p={p:.4f} {'✓ sig' if p<0.05 else '✗ n.s.'}"
+                annot = f"M-W U test (M4 vs M5): p={p:.4f} {tr('✓ มีนัยสำคัญ', '✓ sig') if p<0.05 else tr('✗ ไม่มีนัยสำคัญ', '✗ n.s.')}"
             else:
-                annot = "Not enough data for M-W U test"
+                annot = tr("ข้อมูลไม่พอสำหรับ M-W U test", "Not enough data for M-W U test")
 
-            dark_layout(fig3, "Precursor Δt by Magnitude Group", height=360)
+            dark_layout(fig3, tr("Δt ก่อนแผ่นดินไหว แยกตามขนาด", "Precursor Δt by Magnitude Group"), height=360)
             fig3.update_layout(
-                yaxis_title="Days before EQ (Δt)",
+                yaxis_title=tr("จำนวนวันก่อนแผ่นดินไหว (Δt)", "Days before EQ (Δt)"),
                 annotations=[dict(text=annot, xref="paper", yref="paper",
                                   x=0.01, y=1.05, showarrow=False,
                                   font=dict(size=10, color="#8b949e"))]
             )
             st.plotly_chart(fig3, use_container_width=True)
         else:
-            st.info("Insufficient event data for precursor analysis.")
+            st.info(tr("ข้อมูลเหตุการณ์ไม่เพียงพอสำหรับการวิเคราะห์ Precursor", "Insufficient event data for precursor analysis."))
 
     with col4:
-        st.markdown('<div class="section-header">📈 โอกาสที่ยังไม่เกิดแผ่นดินไหว (Kaplan-Meier)</div>', unsafe_allow_html=True)
-        st.caption("เส้นลดลงเร็ว = แผ่นดินไหวเกิดตามหลัง Anomaly เร็วหรือบ่อย · S(t) = โอกาสที่ยังไม่เกิด")
+        st.markdown(f'<div class="section-header">{tr("📈 โอกาสที่ยังไม่เกิดแผ่นดินไหว (Kaplan-Meier)", "📈 Chance of no earthquake yet (Kaplan-Meier)")}</div>', unsafe_allow_html=True)
+        st.caption(tr("เส้นลดลงเร็ว = แผ่นดินไหวเกิดตามหลัง Anomaly เร็วหรือบ่อย · S(t) = โอกาสที่ยังไม่เกิด", "A fast-falling curve = earthquakes follow anomalies quickly or often · S(t) = probability of no earthquake yet"))
 
         fig4 = go.Figure()
         km_configs = [(T3,E3,"M≥3","#3fb950"),(T4,E4,"M≥4","#e3b341"),(T5,E5,"M≥5","#ff7b72")]
@@ -768,10 +794,10 @@ with tab_surv:
             except Exception:
                 pass
 
-        dark_layout(fig4, f"Kaplan-Meier S(t) — window={days_ahead}d, R≤{radius_km}km", height=360)
+        dark_layout(fig4, tr(f"Kaplan-Meier S(t) — ช่วง {days_ahead} วัน, R≤{radius_km} กม.", f"Kaplan-Meier S(t) — window={days_ahead}d, R≤{radius_km}km"), height=360)
         fig4.update_layout(
-            xaxis_title="Days since radon anomaly",
-            yaxis_title="Survival probability S(t)",
+            xaxis_title=tr("วันนับจากเรดอนผิดปกติ", "Days since radon anomaly"),
+            yaxis_title=tr("ความน่าจะเป็นที่ยังไม่เกิด S(t)", "Survival probability S(t)"),
             yaxis=dict(range=[0,1.05])
         )
         st.plotly_chart(fig4, use_container_width=True)
@@ -781,8 +807,8 @@ with tab_fc:
     # ═══════════════════════════════════════════════════════════════════════════
     # SECTION 5 — Hazard Forecast
     # ═══════════════════════════════════════════════════════════════════════════
-    st.markdown(f'<div class="section-header">🚨 พยากรณ์ความเสี่ยงแผ่นดินไหว (M≥{mag_threshold}, R≤{radius_km} กม.)</div>', unsafe_allow_html=True)
-    st.caption("hazard = โอกาสเกิดแผ่นดินไหวต่อวันหลังพบ Anomaly ล่าสุด · เขียว → แดง = ต่ำ → สูงมาก")
+    st.markdown(f'<div class="section-header">{tr(f"🚨 พยากรณ์ความเสี่ยงแผ่นดินไหว (M≥{mag_threshold}, R≤{radius_km} กม.)", f"🚨 Earthquake risk forecast (M≥{mag_threshold}, R≤{radius_km} km)")}</div>', unsafe_allow_html=True)
+    st.caption(tr("hazard = โอกาสเกิดแผ่นดินไหวต่อวันหลังพบ Anomaly ล่าสุด · เขียว → แดง = ต่ำ → สูงมาก", "hazard = daily chance of an earthquake after the latest anomaly · green → red = low → very high"))
 
     col5a, col5b = st.columns([2,1])
 
@@ -800,50 +826,50 @@ with tab_fc:
                 ))
 
         fig5.add_hline(y=baseline_safe, line_dash="dot", line_color="#8b949e",
-                       annotation_text=f"Baseline={baseline_safe:.4f}", annotation_font_color="#8b949e")
+                       annotation_text=tr(f"ค่าพื้นฐาน={baseline_safe:.4f}", f"Baseline={baseline_safe:.4f}"), annotation_font_color="#8b949e")
         fig5.add_hline(y=0.10, line_dash="dash", line_color="#f0883e",
                        annotation_text="HIGH (0.10)", annotation_font_color="#f0883e")
         fig5.add_hline(y=0.20, line_dash="dash", line_color="#ff7b72",
                        annotation_text="VERY HIGH (0.20)", annotation_font_color="#ff7b72")
 
-        dark_layout(fig5, f"Hazard Forecast — Anchor: {anchor.strftime('%Y-%m-%d')}", height=320)
+        dark_layout(fig5, tr(f"พยากรณ์ Hazard — วันอ้างอิง: {anchor.strftime('%Y-%m-%d')}", f"Hazard Forecast — Anchor: {anchor.strftime('%Y-%m-%d')}"), height=320)
         fig5.update_layout(
             barmode="stack",
-            xaxis_title="Forecast Date",
-            yaxis_title="Daily Hazard Rate",
+            xaxis_title=tr("วันที่พยากรณ์", "Forecast Date"),
+            yaxis_title=tr("อัตรา Hazard รายวัน", "Daily Hazard Rate"),
             bargap=0.05
         )
         st.plotly_chart(fig5, use_container_width=True)
 
     with col5b:
-        st.markdown("**📋 Forecast Report**")
+        st.markdown(tr("**📋 รายงานพยากรณ์**", "**📋 Forecast Report**"))
         peak_haz = haz_df["hazard"].max()
         peak_d   = int(haz_df.loc[haz_df["hazard"].idxmax(),"day"]) if haz_df["hazard"].notna().any() else 0
 
         report_html = f"""
         <div style="background:#ffffff;border:1px solid #d0d7de;border-radius:10px;padding:14px;font-size:0.82rem;color:#1f2328;">
-          <div style="margin-bottom:8px;"><span style="color:#57606a;">Anchor date</span><br>
+          <div style="margin-bottom:8px;"><span style="color:#57606a;">{tr("วันอ้างอิง", "Anchor date")}</span><br>
             <b style="color:#1f2328;">{anchor.strftime('%Y-%m-%d')}</b></div>
-          <div style="margin-bottom:8px;"><span style="color:#57606a;">Latest radon anomaly</span><br>
+          <div style="margin-bottom:8px;"><span style="color:#57606a;">{tr("Anomaly เรดอนล่าสุด", "Latest radon anomaly")}</span><br>
             <b style="color:#1a6fbf;">{latest_radon:.2f} pCi/L</b></div>
-          <div style="margin-bottom:8px;"><span style="color:#57606a;">Baseline hazard</span><br>
+          <div style="margin-bottom:8px;"><span style="color:#57606a;">{tr("Hazard พื้นฐาน", "Baseline hazard")}</span><br>
             <b style="color:#1f2328;">{baseline_safe:.5f}</b></div>
-          <div style="margin-bottom:8px;"><span style="color:#57606a;">Peak hazard</span><br>
-            <b style="color:#c05000;">{peak_haz:.4f}</b> <span style="color:#1f2328;">on Day {peak_d}</span></div>
-          <div style="margin-bottom:8px;"><span style="color:#57606a;">High-risk days</span><br>
-            <b style="color:#c0392b;">{n_high}</b> <span style="color:#1f2328;">/ {days_ahead} days</span></div>
+          <div style="margin-bottom:8px;"><span style="color:#57606a;">{tr("Hazard สูงสุด", "Peak hazard")}</span><br>
+            <b style="color:#c05000;">{peak_haz:.4f}</b> <span style="color:#1f2328;">{tr(f"ที่วัน {peak_d}", f"on Day {peak_d}")}</span></div>
+          <div style="margin-bottom:8px;"><span style="color:#57606a;">{tr("วันเสี่ยงสูง", "High-risk days")}</span><br>
+            <b style="color:#c0392b;">{n_high}</b> <span style="color:#1f2328;">/ {tr(f"{days_ahead} วัน", f"{days_ahead} days")}</span></div>
         </div>
         """
         st.markdown(report_html, unsafe_allow_html=True)
 
-        st.markdown("<br>**🗓️ Risk Calendar**", unsafe_allow_html=True)
+        st.markdown(tr("<br>**🗓️ ปฏิทินความเสี่ยง**", "<br>**🗓️ Risk Calendar**"), unsafe_allow_html=True)
         risk_rows = haz_df[haz_df["risk_level"].isin(["HIGH","VERY HIGH"])].copy()
         if len(risk_rows):
             badge_map = {
                 "HIGH":      '<span class="badge-high">HIGH</span>',
                 "VERY HIGH": '<span class="badge-veryhigh">VERY HIGH</span>',
             }
-            table_html = '<div class="risk-table"><table><tr><th>Date</th><th>Day</th><th>Hazard</th><th>Level</th></tr>'
+            table_html = '<div class="risk-table"><table><tr><th>' + tr('วันที่','Date') + '</th><th>' + tr('วัน','Day') + '</th><th>Hazard</th><th>' + tr('ระดับ','Level') + '</th></tr>'
             for _, r in risk_rows.iterrows():
                 table_html += (
                     f"<tr><td>{r['forecast_date'].strftime('%m/%d')}</td>"
@@ -854,15 +880,15 @@ with tab_fc:
             table_html += "</table></div>"
             st.markdown(table_html, unsafe_allow_html=True)
         else:
-            st.markdown('<span class="badge-low">LOW — No high-risk days in window</span>', unsafe_allow_html=True)
+            st.markdown('<span class="badge-low">' + tr("LOW — ไม่มีวันเสี่ยงสูงในช่วงพยากรณ์", "LOW — No high-risk days in window") + '</span>', unsafe_allow_html=True)
 
 
 with tab_corr:
     # ═══════════════════════════════════════════════════════════════════════════
     # SECTION 6 — Correlation Timeline
     # ═══════════════════════════════════════════════════════════════════════════
-    st.markdown('<div class="section-header">🔗 เรดอนเทียบกับแผ่นดินไหวตามเวลา</div>', unsafe_allow_html=True)
-    st.caption("เส้นประแนวตั้ง = วันที่เรดอนผิดปกติ · จุดแดง = แผ่นดินไหว · กราฟล่างดูความสัมพันธ์ตามช่วงเวลาหน่วง (lag)")
+    st.markdown(f'<div class="section-header">{tr("🔗 เรดอนเทียบกับแผ่นดินไหวตามเวลา", "🔗 Radon vs earthquakes over time")}</div>', unsafe_allow_html=True)
+    st.caption(tr("เส้นประแนวตั้ง = วันที่เรดอนผิดปกติ · จุดแดง = แผ่นดินไหว · กราฟล่างดูความสัมพันธ์ตามช่วงเวลาหน่วง (lag)", "Dashed vertical line = radon anomaly date · red dots = earthquakes · the lower chart shows correlation by time lag"))
 
     fig6 = make_subplots(specs=[[{"secondary_y": True}]])
 
@@ -871,7 +897,7 @@ with tab_corr:
     radon_ds = radon.iloc[::step2]
     fig6.add_trace(
         go.Scatter(x=radon_ds.index, y=radon_ds.values,
-                   mode="lines", name="Radon (pCi/L)",
+                   mode="lines", name=tr("เรดอน (pCi/L)", "Radon (pCi/L)"),
                    line=dict(color="#388bfd", width=1.2), opacity=0.8),
         secondary_y=False
     )
@@ -879,7 +905,7 @@ with tab_corr:
     # Anomaly markers
     fig6.add_trace(
         go.Scatter(x=radon_anom.index, y=radon_anom.values,
-                   mode="markers", name="Radon Anomaly",
+                   mode="markers", name=tr("Anomaly เรดอน", "Radon Anomaly"),
                    marker=dict(color="#ff7b72", size=5, symbol="circle")),
         secondary_y=False
     )
@@ -898,16 +924,16 @@ with tab_corr:
         secondary_y=True
     )
 
-    dark_layout(fig6, "Radon Anomalies vs Earthquake Events (Dual Axis)", height=320)
-    fig6.update_yaxes(title_text="Radon (pCi/L)", secondary_y=False,
+    dark_layout(fig6, tr("Anomaly เรดอน เทียบกับแผ่นดินไหว (สองแกน)", "Radon Anomalies vs Earthquake Events (Dual Axis)"), height=320)
+    fig6.update_yaxes(title_text=tr("เรดอน (pCi/L)", "Radon (pCi/L)"), secondary_y=False,
                       gridcolor=GRID_COLOR, color=FONT_COLOR)
-    fig6.update_yaxes(title_text="Earthquake Magnitude", secondary_y=True,
+    fig6.update_yaxes(title_text=tr("ขนาดแผ่นดินไหว", "Earthquake Magnitude"), secondary_y=True,
                       gridcolor=GRID_COLOR, color=FONT_COLOR)
     fig6.update_xaxes(gridcolor=GRID_COLOR)
     st.plotly_chart(fig6, use_container_width=True)
 
     # Lag Correlation
-    st.markdown("**📉 Lag Correlation: Radon Anomaly → EQ events (lag 0–30 days)**")
+    st.markdown(tr("**📉 สหสัมพันธ์ตามเวลาหน่วง: Anomaly เรดอน → แผ่นดินไหว (lag 0–30 วัน)**", "**📉 Lag Correlation: Radon Anomaly → EQ events (lag 0–30 days)**"))
     radon_daily = radon.resample("D").max().fillna(0)
     anom_flag   = (radon_daily > upper).astype(float)
     eq_daily    = eq_near[eq_near["Magnitude"]>=mag_threshold].set_index("Time (Thailand)")["Magnitude"].resample("D").count().reindex(radon_daily.index, fill_value=0)
@@ -930,8 +956,8 @@ with tab_corr:
         )
     ))
     fig_lag.add_hline(y=0, line_color="#8b949e", line_width=1)
-    dark_layout(fig_lag, f"Lag Correlation (Radon Anomaly → EQ M≥{mag_threshold})", height=220)
-    fig_lag.update_layout(xaxis_title="Lag (days)", yaxis_title="Pearson r",
+    dark_layout(fig_lag, tr(f"สหสัมพันธ์ตามเวลาหน่วง (Anomaly เรดอน → แผ่นดินไหว M≥{mag_threshold})", f"Lag Correlation (Radon Anomaly → EQ M≥{mag_threshold})"), height=220)
+    fig_lag.update_layout(xaxis_title=tr("เวลาหน่วง (วัน)", "Lag (days)"), yaxis_title="Pearson r",
                           yaxis=dict(range=[-0.3,0.3]))
     st.plotly_chart(fig_lag, use_container_width=True)
 
@@ -942,8 +968,8 @@ with tab_verify:
     # ═══════════════════════════════════════════════════════════════════════════
     # SECTION 7 — Risk Prediction vs Actual Earthquake Verification
     # ═══════════════════════════════════════════════════════════════════════════
-    st.markdown('<div class="section-header">✅ เปรียบเทียบความเสี่ยงที่ทำนายกับแผ่นดินไหวจริง</div>', unsafe_allow_html=True)
-    st.caption("เทียบระดับความเสี่ยงที่ระบบทำนายกับแผ่นดินไหวที่เกิดจริงในช่วงเวลาเดียวกัน")
+    st.markdown(f'<div class="section-header">{tr("✅ เปรียบเทียบความเสี่ยงที่ทำนายกับแผ่นดินไหวจริง", "✅ Predicted risk vs actual earthquakes")}</div>', unsafe_allow_html=True)
+    st.caption(tr("เทียบระดับความเสี่ยงที่ระบบทำนายกับแผ่นดินไหวที่เกิดจริงในช่วงเวลาเดียวกัน", "Compares the risk level the system predicted with the earthquakes that actually occurred in the same period"))
 
     # สร้างตารางเปรียบเทียบจากทุก anomaly
     verify_rows = []
@@ -999,7 +1025,7 @@ with tab_verify:
         verify_df[_c] = verify_df[_c].astype(str)
 
     # ── กราฟ ──────────────────────────────────────────────────────────────────
-    st.markdown("**📊 กราฟ: Peak Hazard ที่ทำนาย vs แผ่นดินไหวจริง**")
+    st.markdown(tr("**📊 กราฟ: Peak Hazard ที่ทำนาย vs แผ่นดินไหวจริง**", "**📊 Chart: predicted Peak Hazard vs actual earthquakes**"))
 
     fig7 = go.Figure()
 
@@ -1009,11 +1035,11 @@ with tab_verify:
 
     fig7.add_trace(go.Bar(
         x=matched_df["Anomaly Date"], y=matched_df["Peak Hazard"],
-        name="✅ มี EQ จริง", marker_color="#2e8b57", opacity=0.85
+        name=tr("✅ มี EQ จริง", "✅ EQ occurred"), marker_color="#2e8b57", opacity=0.85
     ))
     fig7.add_trace(go.Bar(
         x=no_match_df["Anomaly Date"], y=no_match_df["Peak Hazard"],
-        name="❌ ไม่มี EQ", marker_color="#c0392b", opacity=0.6
+        name=tr("❌ ไม่มี EQ", "❌ No EQ"), marker_color="#c0392b", opacity=0.6
     ))
 
     # scatter EQ จริง
@@ -1021,7 +1047,7 @@ with tab_verify:
     fig7.add_trace(go.Scatter(
         x=eq_plot7["Time (Thailand)"].dt.strftime("%Y-%m-%d"),
         y=[0.01] * len(eq_plot7),
-        mode="markers", name=f"EQ จริง M≥{_snap}",
+        mode="markers", name=tr(f"EQ จริง M≥{_snap}", f"Actual EQ M≥{_snap}"),
         marker=dict(color="#f1c40f", size=eq_plot7["Magnitude"]*2,
                     symbol="triangle-up", opacity=0.8)
     ))
@@ -1031,8 +1057,8 @@ with tab_verify:
     fig7.add_hline(y=0.20, line_dash="dash", line_color="#c0392b",
                    annotation_text="VERY HIGH (0.20)", annotation_font_color="#c0392b")
 
-    dark_layout(fig7, f"Peak Hazard ที่ทำนาย vs EQ จริง M≥{_snap} (R≤{radius_km}km)", height=360)
-    fig7.update_layout(barmode="overlay", xaxis_title="Anomaly Date", yaxis_title="Peak Hazard Rate")
+    dark_layout(fig7, tr(f"Peak Hazard ที่ทำนาย vs EQ จริง M≥{_snap} (R≤{radius_km}km)", f"Predicted Peak Hazard vs actual EQ M≥{_snap} (R≤{radius_km}km)"), height=360)
+    fig7.update_layout(barmode="overlay", xaxis_title=tr("วันที่ Anomaly", "Anomaly Date"), yaxis_title="Peak Hazard Rate")
     st.plotly_chart(fig7, use_container_width=True)
 
     # ── Summary stats ──────────────────────────────────────────────────────────
@@ -1042,18 +1068,18 @@ with tab_verify:
     hit_rate  = n_hit / n_total * 100 if n_total > 0 else 0
 
     sc1, sc2, sc3, sc4 = st.columns(4)
-    sc1.metric("📊 Anomaly ทั้งหมด", f"{n_total:,}")
-    sc2.metric("✅ ทำนายถูก (มี EQ)", f"{n_hit:,}", f"{hit_rate:.1f}%")
-    sc3.metric("❌ ทำนายผิด (ไม่มี EQ)", f"{n_miss:,}", f"{100-hit_rate:.1f}%")
+    sc1.metric(tr("📊 Anomaly ทั้งหมด", "📊 Total anomalies"), f"{n_total:,}")
+    sc2.metric(tr("✅ ทำนายถูก (มี EQ)", "✅ Correct (EQ occurred)"), f"{n_hit:,}", f"{hit_rate:.1f}%")
+    sc3.metric(tr("❌ ทำนายผิด (ไม่มี EQ)", "❌ Wrong (no EQ)"), f"{n_miss:,}", f"{100-hit_rate:.1f}%")
     sc4.metric("🎯 Accuracy", f"{hit_rate:.1f}%")
 
     # ── ตาราง ──────────────────────────────────────────────────────────────────
-    st.markdown("**📋 ตาราง: รายละเอียด Anomaly vs EQ จริง**")
+    st.markdown(tr("**📋 ตาราง: รายละเอียด Anomaly vs EQ จริง**", "**📋 Table: anomaly details vs actual EQ**"))
 
     # Color code Risk Level
     # ── เทียบกับการเดาสุ่ม (Baseline) ─────────────────────────────────────────
-    st.markdown('<div class="section-header">⚖️ เทียบกับการเดาสุ่ม (Baseline)</div>', unsafe_allow_html=True)
-    st.caption("ถ้าแผ่นดินไหวเกิดบ่อยอยู่แล้ว ต่อให้ไม่ดูเรดอนก็มีโอกาสเกิดสูง จึงต้องเทียบว่าหลังพบ Anomaly โอกาสเกิดสูงกว่าวันสุ่มจริงหรือไม่")
+    st.markdown(f'<div class="section-header">{tr("⚖️ เทียบกับการเดาสุ่ม (Baseline)", "⚖️ Comparison with random guessing (Baseline)")}</div>', unsafe_allow_html=True)
+    st.caption(tr("ถ้าแผ่นดินไหวเกิดบ่อยอยู่แล้ว ต่อให้ไม่ดูเรดอนก็มีโอกาสเกิดสูง จึงต้องเทียบว่าหลังพบ Anomaly โอกาสเกิดสูงกว่าวันสุ่มจริงหรือไม่", "If earthquakes are already frequent, the chance is high even without radon, so we check whether it is really higher after an anomaly than on random days"))
     _eq_t = np.sort(eq_near.loc[eq_near["Magnitude"] >= mag_threshold, "Time (Thailand)"].values.astype("datetime64[ns]"))
     _t0 = radon.index.min()
     _t1 = radon.index.max() - pd.Timedelta(days=days_ahead)
@@ -1081,19 +1107,21 @@ with tab_verify:
         brier_base = float(np.mean((p_base - _y) ** 2))
 
         b1, b2, b3, b4 = st.columns(4)
-        b1.metric("เกิด EQ หลังพบ Anomaly", f"{p_anom*100:.1f}%", f"{h_c}/{n_c} ครั้ง")
-        b2.metric("เกิด EQ ในวันสุ่ม", f"{p_base*100:.1f}%", f"M≥{mag_threshold} ใน {days_ahead} วัน")
-        b3.metric("Lift (เทียบวันสุ่ม)", f"{lift:.2f}×" if lift == lift else "-", "1.0× = ไม่ต่างจากสุ่ม")
-        b4.metric("p-value (ทางเดียว)", f"{p_val:.3f}", "< 0.05 = ต่างจากสุ่ม")
-        st.caption(f"Brier score — โมเดล: {brier_mod:.3f} | เดาด้วยอัตราสุ่ม: {brier_base:.3f} (ยิ่งต่ำยิ่งดี; โมเดลต้องต่ำกว่าจึงถือว่าดีกว่าเดา)")
+        b1.metric(tr("เกิด EQ หลังพบ Anomaly", "EQ after an anomaly"), f"{p_anom*100:.1f}%", tr(f"{h_c}/{n_c} ครั้ง", f"{h_c}/{n_c} times"))
+        b2.metric(tr("เกิด EQ ในวันสุ่ม", "EQ on random days"), f"{p_base*100:.1f}%", tr(f"M≥{mag_threshold} ใน {days_ahead} วัน", f"M≥{mag_threshold} within {days_ahead} days"))
+        b3.metric(tr("Lift (เทียบวันสุ่ม)", "Lift (vs random days)"), f"{lift:.2f}×" if lift == lift else "-", tr("1.0× = ไม่ต่างจากสุ่ม", "1.0× = same as random"))
+        b4.metric(tr("p-value (ทางเดียว)", "p-value (one-sided)"), f"{p_val:.3f}", tr("< 0.05 = ต่างจากสุ่ม", "< 0.05 = differs from random"))
+        st.caption(tr(f"Brier score — โมเดล: {brier_mod:.3f} | เดาด้วยอัตราสุ่ม: {brier_base:.3f} (ยิ่งต่ำยิ่งดี; โมเดลต้องต่ำกว่าจึงถือว่าดีกว่าเดา)", f"Brier score — model: {brier_mod:.3f} | random-rate guess: {brier_base:.3f} (lower is better; the model must be lower to beat guessing)"))
         if lift == lift and lift >= 1.2 and p_val < 0.05:
-            st.success("หลังพบ Anomaly มีโอกาสเกิดแผ่นดินไหวสูงกว่าวันสุ่มอย่างมีนัยสำคัญในชุดข้อมูลนี้ — แต่ยังต้องยืนยันด้วยข้อมูลช่วงใหม่และสถานีอื่นก่อนสรุป")
+            st.success(tr("หลังพบ Anomaly มีโอกาสเกิดแผ่นดินไหวสูงกว่าวันสุ่มอย่างมีนัยสำคัญในชุดข้อมูลนี้ — แต่ยังต้องยืนยันด้วยข้อมูลช่วงใหม่และสถานีอื่นก่อนสรุป", "After an anomaly the chance of an earthquake is significantly higher than on random days in this dataset — but this must be confirmed with newer data and other stations before concluding."))
         else:
-            st.warning("ยังสรุปไม่ได้ว่าเรดอนช่วยทำนายได้ดีกว่าการเดาสุ่ม — ผลหลัง Anomaly ใกล้เคียงหรือไม่ต่างจากวันสุ่มอย่างมีนัยสำคัญ")
-        st.caption("หมายเหตุ: ประเมินจากข้อมูลชุดเดียวกับที่ใช้สร้างโมเดล (in-sample) และ Anomaly ที่เกิดติดกันไม่เป็นอิสระต่อกัน "
-                   "ค่า p จึงอาจดูดีเกินจริง ควรใช้เป็นตัวบ่งชี้เบื้องต้น")
+            st.warning(tr("ยังสรุปไม่ได้ว่าเรดอนช่วยทำนายได้ดีกว่าการเดาสุ่ม — ผลหลัง Anomaly ใกล้เคียงหรือไม่ต่างจากวันสุ่มอย่างมีนัยสำคัญ", "Cannot yet conclude that radon predicts better than random guessing — results after anomalies are close to, or not significantly different from, random days."))
+        st.caption(tr("หมายเหตุ: ประเมินจากข้อมูลชุดเดียวกับที่ใช้สร้างโมเดล (in-sample) และ Anomaly ที่เกิดติดกันไม่เป็นอิสระต่อกัน "
+                   "ค่า p จึงอาจดูดีเกินจริง ควรใช้เป็นตัวบ่งชี้เบื้องต้น",
+                   "Note: evaluated on the same data used to build the model (in-sample), and consecutive anomalies are not independent, "
+                   "so the p-value may look better than it really is — treat it as a preliminary indicator."))
     else:
-        st.info("ข้อมูล Anomaly ที่ครบหน้าต่างเวลายังน้อยเกินไปสำหรับเทียบกับ baseline (ต้องมีอย่างน้อย 5 ครั้ง)")
+        st.info(tr("ข้อมูล Anomaly ที่ครบหน้าต่างเวลายังน้อยเกินไปสำหรับเทียบกับ baseline (ต้องมีอย่างน้อย 5 ครั้ง)", "Too few anomalies with a complete time window to compare with the baseline (at least 5 needed)"))
 
     def color_risk(val):
         colors = {"LOW":"#2e8b57","MODERATE":"#c8860a","HIGH":"#c05000","VERY HIGH":"#c0392b"}
@@ -1104,19 +1132,27 @@ with tab_verify:
         if "✅" in str(val): return "color: #2e8b57; font-weight: bold"
         return "color: #c0392b; font-weight: bold"
 
-    try:
-        styled = verify_df.style        .map(color_risk, subset=["Risk Level"])        .map(color_match, subset=["EQ จริงไหม"])        .format({"Peak Hazard": "{:.4f}", "Radon (pCi/L)": "{:.2f}"})        .set_properties(**{"background-color": "#ffffff", "color": "#1f2328",
-                               "border": "1px solid #d0d7de"})
-    except AttributeError:
-        styled = verify_df.style        .applymap(color_risk, subset=["Risk Level"])        .applymap(color_match, subset=["EQ จริงไหม"])        .format({"Peak Hazard": "{:.4f}", "Radon (pCi/L)": "{:.2f}"})        .set_properties(**{"background-color": "#ffffff", "color": "#1f2328",
-                               "border": "1px solid #d0d7de"})
+    _yes, _no = tr("✅ ใช่", "✅ Yes"), tr("❌ ไม่", "❌ No")
+    _cn = {"Anomaly Date": tr("วันที่ Anomaly", "Anomaly Date"), "Risk Level": tr("ระดับความเสี่ยง", "Risk Level"),
+           "EQ จริงไหม": tr("มี EQ จริงไหม", "EQ occurred?"), "EQ แรก": tr("EQ แรก", "First EQ"),
+           "Δt (วัน)": tr("Δt (วัน)", "Δt (days)"), "Region": tr("พื้นที่", "Region"), "จำนวน EQ": tr("จำนวน EQ", "EQ count")}
+    show_df = verify_df.rename(columns=_cn)
+    show_df[_cn["EQ จริงไหม"]] = show_df[_cn["EQ จริงไหม"]].map({"✅ ใช่": _yes, "❌ ไม่": _no})
+
+    styler = show_df.style
+    _m1 = styler.map if hasattr(styler, "map") else styler.applymap
+    styled = _m1(color_risk, subset=[_cn["Risk Level"]])
+    _m2 = styled.map if hasattr(styled, "map") else styled.applymap
+    styled = _m2(color_match, subset=[_cn["EQ จริงไหม"]])
+    styled = styled.format({"Peak Hazard": "{:.4f}", "Radon (pCi/L)": "{:.2f}"}).set_properties(
+        **{"background-color": "#ffffff", "color": "#1f2328", "border": "1px solid #d0d7de"})
 
     st.dataframe(styled, use_container_width=True, height=400)
 
     # Download
     st.download_button(
-        "⬇️ Download Verification Table CSV",
-        verify_df.to_csv(index=False),
+        tr("⬇️ ดาวน์โหลดตารางตรวจสอบ (CSV)", "⬇️ Download Verification Table CSV"),
+        show_df.to_csv(index=False),
         "risk_verification.csv", "text/csv"
     )
 
@@ -1125,14 +1161,12 @@ with tab_opt:
     # ═══════════════════════════════════════════════════════════════════════════
     # SECTION 8 — Parameter Optimization (Grid Search)
     # ═══════════════════════════════════════════════════════════════════════════
-    st.markdown('<div class="section-header">🎯 หาค่าพารามิเตอร์ที่ดีที่สุด (Grid Search)</div>', unsafe_allow_html=True)
-    st.caption("ลองทุกชุดค่า Magnitude / รัศมี / ช่วงเวลา แล้วหาชุดที่ Accuracy สูงสุด")
+    st.markdown(f'<div class="section-header">{tr("🎯 หาค่าพารามิเตอร์ที่ดีที่สุด (Grid Search)", "🎯 Best-parameter search (Grid Search)")}</div>', unsafe_allow_html=True)
+    st.caption(tr("ลองทุกชุดค่า Magnitude / รัศมี / ช่วงเวลา แล้วหาชุดที่ Accuracy สูงสุด", "Tries every Magnitude / radius / window combination and finds the one with the highest accuracy"))
 
-    st.markdown("""
+    st.markdown(f"""
     <div style="background:#ffffff;border:1px solid #d0d7de;border-radius:10px;padding:12px 16px;margin-bottom:12px;font-size:0.82rem;color:#1f2328;">
-      <b>🔬 หลักการ:</b> Grid Search ลองทุก combination ของ Magnitude / Radius / Window
-      แล้วหาว่า combination ไหนให้ <b>Accuracy สูงสุด</b> สำหรับข้อมูลของสถานีนี้<br>
-      อ้างอิง: Sensitivity Analysis in Radon Precursor Studies (Cicerone et al., 2009)
+      {tr("<b>🔬 หลักการ:</b> Grid Search ลองทุก combination ของ Magnitude / Radius / Window แล้วหาว่า combination ไหนให้ <b>Accuracy สูงสุด</b> สำหรับข้อมูลของสถานีนี้<br>อ้างอิง", "<b>🔬 Principle:</b> Grid Search tries every combination of Magnitude / Radius / Window and finds the one giving the <b>highest accuracy</b> for this station's data.<br>Reference")}: Sensitivity Analysis in Radon Precursor Studies (Cicerone et al., 2009)
     </div>
     """, unsafe_allow_html=True)
 
@@ -1140,30 +1174,30 @@ with tab_opt:
     g1, g2, g3 = st.columns(3)
     with g1:
         grid_mags = st.multiselect(
-            "⚡ Magnitude options",
+            tr("⚡ ตัวเลือก Magnitude", "⚡ Magnitude options"),
             options=[1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 5.0],
             default=[1.5, 2.0, 2.5, 3.0, 4.0]
         )
     with g2:
         grid_radii = st.multiselect(
-            "📡 Radius options (km)",
+            tr("📡 ตัวเลือกรัศมี (กม.)", "📡 Radius options (km)"),
             options=[100, 200, 300, 500, 700, 1000],
             default=[200, 300, 500, 700, 1000]
         )
     with g3:
         grid_windows = st.multiselect(
-            "📆 Window options (days)",
+            tr("📆 ตัวเลือกช่วงเวลา (วัน)", "📆 Window options (days)"),
             options=[7, 14, 21, 30, 45, 60],
             default=[7, 14, 21, 30]
         )
 
     total_combinations = len(grid_mags) * len(grid_radii) * len(grid_windows)
-    st.markdown(f"**จำนวน combination ทั้งหมด: {total_combinations} แบบ**")
+    st.markdown(tr(f"**จำนวน combination ทั้งหมด: {total_combinations} แบบ**", f"**Total combinations: {total_combinations}**"))
 
-    run_grid = st.button("🚀 รัน Grid Search", type="primary", disabled=total_combinations == 0)
+    run_grid = st.button(tr("🚀 รัน Grid Search", "🚀 Run Grid Search"), type="primary", disabled=total_combinations == 0)
 
     if run_grid and total_combinations > 0:
-        progress = st.progress(0, text="กำลังคำนวณ...")
+        progress = st.progress(0, text=tr("กำลังคำนวณ...", "Calculating..."))
         grid_results = []
         total = total_combinations
         done = 0
@@ -1204,7 +1238,7 @@ with tab_opt:
                     })
 
                     done += 1
-                    progress.progress(done / total, text=f"คำนวณ {done}/{total} combinations...")
+                    progress.progress(done / total, text=tr(f"คำนวณ {done}/{total} combinations...", f"Calculating {done}/{total} combinations..."))
 
         progress.empty()
         grid_df = pd.DataFrame(grid_results).sort_values("Accuracy (%)", ascending=False).reset_index(drop=True)
@@ -1220,13 +1254,13 @@ with tab_opt:
           <div style="font-size:0.9rem;color:#1f2328;">
             Magnitude ≥ <b style="color:#c05000;">{best['Magnitude']}</b> &nbsp;|&nbsp;
             Radius <b style="color:#c05000;">{best['Radius (km)']:.0f} km</b> &nbsp;|&nbsp;
-            Window <b style="color:#c05000;">{best['Window (days)']:.0f} วัน</b>
+            {tr("Window", "Window")} <b style="color:#c05000;">{best['Window (days)']:.0f} {tr("วัน", "days")}</b>
           </div>
           <div style="font-size:1.3rem;font-weight:700;color:#2e8b57;margin-top:8px;">
             Accuracy: {best['Accuracy (%)']:.1f}%
           </div>
           <div style="font-size:0.75rem;color:#57606a;margin-top:4px;">
-            จาก {int(best['Hit'])} anomaly ที่ตรงกับ EQ จริง / {int(best['Total'])} anomaly ทั้งหมด
+            {tr(f"จาก {int(best['Hit'])} anomaly ที่ตรงกับ EQ จริง / {int(best['Total'])} anomaly ทั้งหมด", f"{int(best['Hit'])} anomalies matched a real EQ / {int(best['Total'])} anomalies in total")}
           </div>
         </div>
         """, unsafe_allow_html=True)
@@ -1247,12 +1281,12 @@ with tab_opt:
             showscale=True,
             colorbar=dict(title="Accuracy %")
         ))
-        dark_layout(fig8a, f"Heatmap: Accuracy (%) — Window={best_win} วัน", height=350)
+        dark_layout(fig8a, tr(f"Heatmap: Accuracy (%) — Window={best_win} วัน", f"Heatmap: Accuracy (%) — Window={best_win} days"), height=350)
         fig8a.update_layout(
             paper_bgcolor="#ffffff",
             plot_bgcolor="#ffffff",
-            xaxis_title="Radius (km)",
-            yaxis_title="Magnitude Threshold"
+            xaxis_title=tr("รัศมี (กม.)", "Radius (km)"),
+            yaxis_title=tr("เกณฑ์ Magnitude", "Magnitude Threshold")
         )
         st.plotly_chart(fig8a, use_container_width=True)
 
@@ -1273,15 +1307,15 @@ with tab_opt:
             line=dict(color="#0969da", width=2),
             marker=dict(size=10, color="#0969da")
         ))
-        dark_layout(fig8b, f"Accuracy vs Window Time (M≥{best_mag}, R={best_rad:.0f}km)", height=300)
+        dark_layout(fig8b, tr(f"Accuracy เทียบกับช่วงเวลา (M≥{best_mag}, R={best_rad:.0f}km)", f"Accuracy vs Window Time (M≥{best_mag}, R={best_rad:.0f}km)"), height=300)
         fig8b.update_layout(
             paper_bgcolor="#ffffff", plot_bgcolor="#ffffff",
-            xaxis_title="Window (days)", yaxis_title="Accuracy (%)"
+            xaxis_title=tr("ช่วงเวลา (วัน)", "Window (days)"), yaxis_title="Accuracy (%)"
         )
         st.plotly_chart(fig8b, use_container_width=True)
 
         # ── Top 10 Table ──────────────────────────────────────────────────────────
-        st.markdown("**📋 Top 10 Best Combinations**")
+        st.markdown(tr("**📋 10 ชุดค่าที่ดีที่สุด**", "**📋 Top 10 Best Combinations**"))
         st.dataframe(
             grid_df.head(10).style.background_gradient(
                 subset=["Accuracy (%)"], cmap="RdYlGn"
@@ -1291,7 +1325,7 @@ with tab_opt:
 
         # Download
         st.download_button(
-            "⬇️ Download Grid Search Results CSV",
+            tr("⬇️ ดาวน์โหลดผล Grid Search (CSV)", "⬇️ Download Grid Search Results CSV"),
             grid_df.to_csv(index=False),
             "grid_search_results.csv", "text/csv"
         )
@@ -1337,17 +1371,17 @@ fcol1, fcol2, fcol3 = st.columns(3)
 with fcol1:
     csv_radon = radon_anom.reset_index()
     csv_radon.columns = ["Timestamp","pCi/L"]
-    st.download_button("⬇️ Download Anomalies CSV",
+    st.download_button(tr("⬇️ ดาวน์โหลด Anomaly (CSV)", "⬇️ Download Anomalies CSV"),
                        csv_radon.to_csv(index=False),
                        "radon_anomalies.csv", "text/csv")
 with fcol2:
-    st.download_button("⬇️ Download Forecast CSV",
+    st.download_button(tr("⬇️ ดาวน์โหลดพยากรณ์ (CSV)", "⬇️ Download Forecast CSV"),
                        haz_df.to_csv(index=False),
                        "hazard_forecast.csv", "text/csv")
 with fcol3:
     st.markdown(f"<div style='color:#57606a;font-size:0.75rem;padding-top:8px;'>"
-                f"Data: {start_date.date()} → {end_date.date()}<br>"
-                f"Anomalies: {len(radon_anom)} | EQ nearby: {len(eq_near)}</div>",
+                + tr(f"ข้อมูล: {start_date.date()} → {end_date.date()}<br>Anomaly: {len(radon_anom)} | แผ่นดินไหวใกล้สถานี: {len(eq_near)}</div>",
+                     f"Data: {start_date.date()} → {end_date.date()}<br>Anomalies: {len(radon_anom)} | EQ nearby: {len(eq_near)}</div>"),
                 unsafe_allow_html=True)
 
 # ─── Copyright Bar (ล่างสุด) ─────────────────────────────────────────────────
@@ -1356,25 +1390,25 @@ st.markdown(f"""
             padding:16px 24px;margin-top:20px;
             display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;">
   <div style="font-size:0.85rem;color:#1f2328;min-width:200px;">
-    👁️ <b>ผู้เข้าชม session นี้:</b>
+    👁️ <b>{tr("ผู้เข้าชม session นี้", "Visitors this session")}:</b>
     <span style="color:#0969da;font-size:1.2rem;font-weight:700;margin-left:4px;">
       {st.session_state.visit_count:,}
-    </span> ครั้ง<br>
+    </span> {tr("ครั้ง", "times")}<br>
     <span style="font-size:0.75rem;color:#57606a;">
-      🌐 ผู้เข้าชมสะสม:
-      <b style="color:#0969da;">{st.session_state.total_visits:,}</b> ครั้ง
+      🌐 {tr("ผู้เข้าชมสะสม", "Total visitors")}:
+      <b style="color:#0969da;">{st.session_state.total_visits:,}</b> {tr("ครั้ง", "times")}
     </span>
   </div>
   <div style="font-size:0.82rem;color:#57606a;text-align:center;flex:1;">
     🔬 <b style="color:#1f2328;font-size:0.9rem;">iRES-MCM Radon & Earthquake Hazard Dashboard</b><br>
-    สถานีตรวจวัดเรดอน มหาวิทยาลัยเทคโนโลยีราชมงคลอีสาน (RMUTI)<br>
+    {tr("สถานีตรวจวัดเรดอน มหาวิทยาลัยเทคโนโลยีราชมงคลอีสาน (RMUTI)", "Radon monitoring station, Rajamangala University of Technology Isan (RMUTI)")}<br>
     <span style="font-size:0.72rem;">Chiang Mai Station | Lat: 18.795°N, Lon: 98.953°E</span><br>
-    <span style="font-size:0.7rem;color:#0969da;">⚠️ ต้นแบบเชิงวิจัย ไม่ใช่ระบบเตือนภัย</span>
+    <span style="font-size:0.7rem;color:#0969da;">{tr("⚠️ ต้นแบบเชิงวิจัย ไม่ใช่ระบบเตือนภัย", "⚠️ Research prototype, not an early-warning system")}</span>
   </div>
   <div style="font-size:0.75rem;color:#57606a;text-align:right;min-width:200px;">
-    📅 เริ่มพัฒนา: <b>มกราคม 2568</b><br>
-    🔄 อัปเดตล่าสุด: <b>{datetime.now().strftime('%d/%m/%Y %H:%M')}</b><br>
-    © 2568 สงวนลิขสิทธิ์ ห้ามคัดลอกโดยไม่ได้รับอนุญาต
+    📅 {tr("เริ่มพัฒนา", "Development started")}: <b>{tr("มกราคม 2568", "January 2025")}</b><br>
+    🔄 {tr("อัปเดตล่าสุด", "Last updated")}: <b>{datetime.now().strftime('%d/%m/%Y %H:%M')}</b><br>
+    {tr("© 2568 สงวนลิขสิทธิ์ ห้ามคัดลอกโดยไม่ได้รับอนุญาต", "© 2025 All rights reserved. Do not copy without permission.")}
   </div>
 </div>
 """, unsafe_allow_html=True)
